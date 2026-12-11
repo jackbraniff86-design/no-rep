@@ -1,14 +1,14 @@
 // Checks for the SkiErg and sled pull judges against made-up sets where the right answer is known.
 // Run: node tests/more.mjs
-import { emptyFrame } from '../js/pose.js';
-import { analyseSki, coachSki, skiLoop } from '../js/ski.js';
-import { analyseSledPull, coachSledPull, sledPullLoop } from '../js/sledpull.js';
-import { analyseRowing } from '../js/rowing.js';
+import { emptyFrame } from '../app/js/pose.js';
+import { analyseSki, coachSki, skiLoop } from '../app/js/ski.js';
+import { analyseSledPull, coachSledPull, sledPullLoop } from '../app/js/sledpull.js';
+import { analyseRowing } from '../app/js/rowing.js';
 import {
   skiSet, skiTrack, skiTopTime, SKI_SAMPLE_FRESH, SKI_SAMPLE_TIRED,
   sledPullSet, sledPullTrack, sledPullStartTime, SLED_PULL_SAMPLE_FRESH, SLED_PULL_SAMPLE_TIRED,
   rowingSet, rowingTrack, wallBallSet, wallBallTrack,
-} from '../js/synthetic.js';
+} from '../app/js/synthetic.js';
 
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };

@@ -1,13 +1,13 @@
 // Checks both judges against made-up sets where the right answer is known.
 // Run with: node tests/run.mjs
 
-import { emptyFrame, J } from '../js/pose.js';
-import { analyseWallBalls, coachWallBalls, wallBallLoop, wbNoReps, wbClose, wbSecondsPerCounted } from '../js/wallball.js';
-import { analyseRowing, coachRowing, rowingLoop } from '../js/rowing.js';
+import { emptyFrame, J } from '../app/js/pose.js';
+import { analyseWallBalls, coachWallBalls, wallBallLoop, wbNoReps, wbClose, wbSecondsPerCounted } from '../app/js/wallball.js';
+import { analyseRowing, coachRowing, rowingLoop } from '../app/js/rowing.js';
 import {
   wallBallSet, wallBallTrack, wallBallBottomTime, WB_SAMPLE_FRESH, WB_SAMPLE_TIRED,
   rowingSet, rowingTrack, rowingCatchTime, ROW_SAMPLE_FRESH, ROW_SAMPLE_TIRED,
-} from '../js/synthetic.js';
+} from '../app/js/synthetic.js';
 
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };

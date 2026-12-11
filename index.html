@@ -2,25 +2,158 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>No Rep</title>
+  <title>No Rep: film a set, fix one thing</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Film a set, get a judge's count and the one fix that saves the most time. SkiErg, sled pull, rowing and wall balls.">
+  <meta name="description" content="Film a set on your phone. A judge counts every rep and a coach gives you the one fix that matters. SkiErg, sled pull, rowing and wall balls. Free web app.">
   <meta name="theme-color" content="#000000">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="No Rep">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png">
-  <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="stylesheet" href="style.css">
+  <meta property="og:title" content="No Rep: film a set, fix one thing">
+  <meta property="og:description" content="A judge counts every rep. A coach gives you the one fix that matters. Free, in your phone's browser.">
+  <meta property="og:image" content="app/icons/icon-512.png">
+  <link rel="icon" href="app/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="app/icons/icon-180.png">
+  <link rel="stylesheet" href="app/style.css">
+  <style>
+    #page { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 48px); display: flex; flex-direction: column; gap: 14px; }
+    h1 { font-size: 50px; margin-top: 6px; }
+    h2 { font-size: 32px; line-height: 1.05; font-weight: 900; letter-spacing: -0.02em; margin: 26px 0 2px; }
+    .sub { font-size: 18px; font-weight: 600; color: #d0d0d4; }
+    form { display: flex; flex-direction: column; gap: 10px; }
+    input[type=email] { width: 100%; font: inherit; font-size: 18px; font-weight: 700; color: #fff; background: #161616; border: 2px solid #2a2a2c; border-radius: 18px; padding: 17px 16px; }
+    input[type=email]::placeholder { color: #8a8a8e; font-weight: 600; }
+    input[type=email]:focus { outline: none; border-color: var(--coral); }
+    .tick { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; font-weight: 600; color: #d0d0d4; cursor: pointer; }
+    .tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--coral); flex: none; }
+    .err { color: var(--coral); font-weight: 800; font-size: 14px; }
+    .demo { position: relative; border-radius: 24px; overflow: hidden; background: #0d0d0d; border: 1px solid #222; aspect-ratio: 16 / 9; }
+    .demo video, .demo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .demo .tag { position: absolute; left: 12px; top: 12px; background: #fff; color: #111; font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 99px; }
+    .result { margin-top: -4px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid .tile { min-height: 132px; justify-content: space-between; }
+    .grid .name { font-size: 26px; font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
+    .later { display: flex; flex-wrap: wrap; gap: 8px; }
+    .foot { margin-top: 20px; }
+    button.btn { border: 0; }
+  </style>
 </head>
 <body>
-  <main id="app"></main>
-  <noscript>No Rep needs JavaScript to run.</noscript>
-  <script type="module" src="js/app.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  <main id="page">
+    <p class="kicker">No Rep</p>
+    <h1>Film a set.<br>Fix <em>one</em> thing.</h1>
+    <p class="sub">Prop your phone up side-on and film a set. A judge counts every rep and flags the ones that would not count. A coach gives you the one fix that matters most.</p>
+
+    <div data-signup></div>
+
+    <div class="demo">
+      <video src="app/demo/rowing-side.mp4" muted loop playsinline autoplay preload="auto" aria-label="A man rowing, filmed side-on, with his tracked joints drawn over the video"></video>
+      <canvas></canvas>
+      <span class="tag">Tracked on the phone</span>
+    </div>
+    <div class="tile mustard result">
+      <div class="row left">
+        <span class="huge" id="demo-score">54</span>
+        <span><span class="kicker">What the app said about this clip</span><br><b id="demo-line">3 strokes, 0 clean</b></span>
+      </div>
+      <p class="lead">Fix: <span id="demo-fix">Hands away before the knees come up</span></p>
+    </div>
+
+    <h2>How it <em>works</em></h2>
+    <div class="tile panel">
+      <div class="step"><b>1</b><span>Film a set side-on, with your whole body in frame. Ten reps or strokes is enough.</span></div>
+      <div class="step"><b>2</b><span>The app follows your joints and checks every rep against the standard for that station.</span></div>
+      <div class="step"><b>3</b><span>You get a score, every faulty rep with its timestamp, and one fix with a cue and a drill.</span></div>
+      <div class="step"><b>4</b><span>Film again next week and lay the two clips over each other to see what changed.</span></div>
+    </div>
+
+    <h2>Four stations <em>now</em></h2>
+    <div class="grid">
+      <div class="tile lilac"><span class="kicker">Station 01</span><span class="name">SkiErg</span><span class="small strong">Body or arms doing the pull</span></div>
+      <div class="tile mustard"><span class="kicker">Station 03</span><span class="name">Sled pull</span><span class="small strong">Hips before arms, and your pauses</span></div>
+      <div class="tile mint"><span class="kicker">Station 05</span><span class="name">Rowing</span><span class="small strong">Legs, body, arms in order</span></div>
+      <div class="tile coral"><span class="kicker">Station 08</span><span class="name">Wall balls</span><span class="small strong">Squat depth and no-reps</span></div>
+    </div>
+    <div class="later">
+      <span class="pill">Sled push next</span><span class="pill">Burpee broad jumps</span><span class="pill">Farmers carry</span><span class="pill">Sandbag lunges</span>
+    </div>
+
+    <h2>Your video stays on <em>your</em> phone</h2>
+    <div class="tile panel">
+      <p class="strong">The tracking runs in your phone's browser. Nothing is uploaded, and there is nothing to install: add it to your home screen and it opens like an app.</p>
+      <p class="small dim">It is free while it is being built. The cues are a starting point from a first version, so check them against how the movement feels, and stop if anything hurts.</p>
+    </div>
+
+    <h2>Try it on your next <em>session</em></h2>
+    <div data-signup></div>
+
+    <p class="small dim foot">No Rep is built by Box Nutrition &amp; Performance. It is not affiliated with or endorsed by HYROX. Demo video from Pexels.</p>
+  </main>
+
+  <template id="signup">
+    <form novalidate>
+      <input type="email" name="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email" required>
+      <p class="err" hidden>Enter a valid email address.</p>
+      <button class="btn coral" type="submit">Get the web app</button>
+      <label class="tick"><input type="checkbox" name="marketing"><span>Send me training tips and news about No Rep. Unsubscribe any time.</span></label>
+      <p class="small dim">Free. Opens straight away in your browser.</p>
+    </form>
+  </template>
+
+  <script type="module">
+    import { frameAt } from './app/js/pose.js';
+    import { drawFrame, COLORS } from './app/js/draw.js';
+
+    const APP = 'app/';
+    const KEY = 'norep-email';
+    // Where sign-ups are saved. EMPTY FOR NOW: until this is set, an email is only remembered in the
+    // visitor's own browser and nobody receives it. The plan is the Box / AI Athlete leads list
+    // (https://www.aiathlete.co.uk/api/leads), once that server is set to accept posts from this page.
+    const ENDPOINT = '';
+
+    const known = (() => { try { return localStorage.getItem(KEY); } catch (e) { return null; } })();
+    for (const slot of document.querySelectorAll('[data-signup]')) {
+      if (known) {
+        slot.innerHTML = `<a class="btn coral" href="${APP}">Open the web app</a>`;
+        continue;
+      }
+      slot.append(document.getElementById('signup').content.cloneNode(true));
+      const form = slot.querySelector('form');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = form.email.value.trim();
+        const err = form.querySelector('.err');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.hidden = false; form.email.focus(); return; }
+        err.hidden = true;
+        form.querySelector('button').textContent = 'Opening…';
+        try { localStorage.setItem(KEY, email); } catch (e2) { /* private mode */ }
+        if (ENDPOINT) {
+          try {
+            await Promise.race([
+              fetch(ENDPOINT, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+                body: JSON.stringify({ email, tool: 'no-rep', marketing: form.marketing.checked, from: 'no-rep-landing' }),
+              }),
+              new Promise((resolve) => setTimeout(resolve, 2500)),
+            ]);
+          } catch (e3) { /* still let them in */ }
+        }
+        location.href = APP;
+      });
+    }
+
+    // The demo: the real clip, with the joints the app tracked drawn over it.
+    const video = document.querySelector('.demo video');
+    const canvas = document.querySelector('.demo canvas');
+    fetch('app/demo/rowing-side.json').then((r) => r.json()).then((demo) => {
+      document.getElementById('demo-score').textContent = demo.score;
+      document.getElementById('demo-line').textContent = demo.line;
+      document.getElementById('demo-fix').textContent = demo.fix;
+      const tick = () => {
+        drawFrame(canvas, demo.track, frameAt(demo.track, video.currentTime), { color: COLORS.mustard, kneeLine: false, side: demo.side });
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      video.play().catch(() => {});
+    }).catch(() => {});
   </script>
 </body>
 </html>

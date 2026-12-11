@@ -109,7 +109,7 @@ async function home() {
     <p class="kicker section">Coming next</p>
     ${coming}
     <p class="small dim">Your video is analysed on this phone and never uploaded. To keep this on your home screen, use Share, then Add to Home Screen.</p>
-    <p class="small dim">Not affiliated with or endorsed by HYROX.</p>`;
+    <p class="small dim">Not affiliated with or endorsed by HYROX. <a href="../" style="text-decoration:underline">About No Rep</a></p>`;
 }
 
 // ---------- Station ----------
