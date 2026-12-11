@@ -209,3 +209,166 @@ export const ROW_SAMPLE_FRESH = rowingSet({ strokes: 24, rate: 26, ratio: 1.8, s
 const tiredOverrides = {};
 for (let k = 13; k <= 30; k++) tiredOverrides[k] = { armsStart: 0, armsDur: 0.5, ...(k >= 22 ? { ratio: 1.0, kneesStart: 0.05 } : {}) };
 export const ROW_SAMPLE_TIRED = rowingSet({ strokes: 30, rate: 29, ratio: 1.5, slowBy: 4, seed: 37, overrides: tiredOverrides });
+
+// ---------- Shared standing figure ----------
+
+const RAD = Math.PI / 180;
+
+/** Ankle, knee and hip of a standing figure whose knee is bent by `bend` degrees. */
+function legs(ankle, f, bend, shinShare) {
+  const shin = 0.2, thigh = 0.2;
+  const s = bend * shinShare * RAD, th = bend * (1 - shinShare) * RAD;
+  const knee = [ankle[0] + f * shin * Math.sin(s), ankle[1] + shin * Math.cos(s)];
+  const hip = [knee[0] - f * thigh * Math.sin(th), knee[1] + thigh * Math.cos(th)];
+  return { knee, hip };
+}
+
+function standingFrame(time, rand, facingRight, j) {
+  const f = facingRight ? 1 : -1;
+  const fr = emptyFrame(time);
+  const nearIsLeft = !facingRight;
+  for (const k of ['an', 'kn', 'hip', 'sh', 'el', 'wr']) put(fr, rand, nearIsLeft, k, j[k]);
+  fr.p[J.nose] = [j.nose[0] + rand(), j.nose[1] + rand(), 0.9];
+  fr.p[J.neck] = [j.sh[0] + rand(), j.sh[1] + 0.01 + rand(), 0.9];
+  return fr;
+}
+
+// ---------- SkiErg ----------
+
+export function skiSet(opts = {}) {
+  return {
+    strokes: 20, fps: 15, rate: 40, ratio: 1.3,
+    lean: 45,            // degrees the trunk folds forward at the bottom
+    knee: 140,           // knee angle at the bottom
+    reach: 0.2,          // shin lengths the hands start above the nose
+    behind: 0.1,         // shin lengths the hands finish behind the hip
+    handsStart: 0.05,    // when in the pull the hands start to come down
+    slowBy: 0,
+    overrides: {},
+    noise: 0.002, seed: 11, facingRight: true, aspect: 9 / 16, ...opts,
+  };
+}
+
+function skiTimetable(s) {
+  const list = [];
+  let t = 1.0;
+  for (let k = 0; k < s.strokes; k++) {
+    const o = { ...s, ...(s.overrides[k + 1] || {}) };
+    const period = 60 / (o.rate - s.slowBy * k / Math.max(1, s.strokes - 1));
+    list.push({ start: t, drive: period / (1 + o.ratio), period, o });
+    t += period;
+  }
+  return { list, end: t + 1.0 };
+}
+export const skiTopTime = (s, stroke) => skiTimetable(s).list[stroke - 1].start;
+
+export function skiTrack(s) {
+  const rand = noiseSource(s.seed, s.noise);
+  const { list, end } = skiTimetable(s);
+  const f = s.facingRight ? 1 : -1;
+  const ankle = [s.aspect / 2 - f * 0.05, 0.1];
+  const frames = [];
+  for (let i = 0; i <= Math.floor(end * s.fps); i++) {
+    const time = i / s.fps;
+    let D = 0, H = 0, o = list.length ? list[0].o : s, k = -1;
+    for (let j = 0; j < list.length; j++) if (list[j].start <= time) k = j;
+    if (k >= 0) {
+      const st = list[k];
+      o = st.o;
+      const into = time - st.start;
+      if (into < st.drive) {
+        const p = into / st.drive;
+        D = ease(p);
+        H = ease((p - o.handsStart) / (1 - o.handsStart));
+      } else if (into < st.period) {
+        const q = (into - st.drive) / (st.period - st.drive);
+        D = 1 - ease(q); H = 1 - ease(q);
+        const next = list[k + 1] ? list[k + 1].o : o;
+        o = { ...o, reach: o.reach + (next.reach - o.reach) * q };
+      } else o = list[k + 1] ? list[k + 1].o : o;
+    }
+    const { knee, hip } = legs(ankle, f, 10 + (170 - o.knee) * D, 0.4);
+    const lean = (5 + (o.lean - 5) * D) * RAD;
+    const sh = [hip[0] + f * 0.25 * Math.sin(lean), hip[1] + 0.25 * Math.cos(lean)];
+    const nose = [sh[0] + f * 0.03, sh[1] + 0.09];
+    const top = [sh[0] + f * 0.12, nose[1] + o.reach * 0.2];
+    const fin = [hip[0] - f * o.behind * 0.2, hip[1] - 0.02];
+    const wr = [top[0] + (fin[0] - top[0]) * H, top[1] + (fin[1] - top[1]) * H];
+    const el = [(sh[0] + wr[0]) / 2 - f * 0.04, (sh[1] + wr[1]) / 2];
+    frames.push(standingFrame(time, rand, s.facingRight, { an: ankle, kn: knee, hip, sh, el, wr, nose }));
+  }
+  return { aspect: s.aspect, frames };
+}
+
+export const SKI_SAMPLE_FRESH = skiSet({ strokes: 26, rate: 40, seed: 41, overrides: { 12: { lean: 18 } } });
+const skiTired = {};
+for (let k = 14; k <= 34; k++) skiTired[k] = { lean: 18, ...(k >= 25 ? { ratio: 0.6 } : {}) };
+export const SKI_SAMPLE_TIRED = skiSet({ strokes: 34, rate: 43, slowBy: 6, seed: 43, overrides: skiTired });
+
+// ---------- Sled pull ----------
+
+export function sledPullSet(opts = {}) {
+  return {
+    pulls: 20, fps: 15, cycle: 1.5, slowBy: 0,   // slowBy: seconds added to the cycle by the last pull
+    swing: 30,           // degrees the trunk leans back during a pull
+    knee: 130,           // knee angle
+    armsStart: 0.4,      // when in the pull the elbows start to bend
+    bodyStart: 0,        // when in the pull the body starts to lean back
+    restAfter: {},       // 1-based pull number -> seconds stood still afterwards
+    overrides: {},
+    noise: 0.002, seed: 17, facingRight: true, aspect: 16 / 9, ...opts,
+  };
+}
+
+function sledPullTimetable(s) {
+  const list = [];
+  let t = 1.0;
+  for (let k = 0; k < s.pulls; k++) {
+    const o = { ...s, ...(s.overrides[k + 1] || {}) };
+    const cycle = o.cycle + s.slowBy * k / Math.max(1, s.pulls - 1);
+    list.push({ start: t, cycle, o });
+    t += cycle + (s.restAfter[k + 1] || 0);
+  }
+  return { list, end: t + 1.0 };
+}
+export const sledPullStartTime = (s, pull) => sledPullTimetable(s).list[pull - 1].start;
+
+export function sledPullTrack(s) {
+  const rand = noiseSource(s.seed, s.noise);
+  const { list, end } = sledPullTimetable(s);
+  const f = s.facingRight ? 1 : -1;
+  const ankle = [s.aspect / 2 - f * 0.2, 0.2];
+  const frames = [];
+  for (let i = 0; i <= Math.floor(end * s.fps); i++) {
+    const time = i / s.fps;
+    let A = 0, B = 0, o = list.length ? list[0].o : s, k = -1;
+    for (let j = 0; j < list.length; j++) if (list[j].start <= time) k = j;
+    if (k >= 0) {
+      const st = list[k];
+      o = st.o;
+      const into = time - st.start;
+      if (into < st.cycle * 0.5) {
+        const p = into / (st.cycle * 0.5);
+        B = ease((p - o.bodyStart) / 0.6);
+        A = ease((p - o.armsStart) / (1 - o.armsStart));
+      } else if (into < st.cycle) {
+        const q = (into - st.cycle * 0.5) / (st.cycle * 0.5);
+        A = 1 - ease(q / 0.8); B = 1 - ease(q / 0.8);
+      } else o = list[k + 1] ? list[k + 1].o : o;
+    }
+    const { knee, hip } = legs(ankle, f, 180 - o.knee, 0.3);
+    const back = o.swing * B * RAD;
+    const sh = [hip[0] - f * 0.25 * Math.sin(back), hip[1] + 0.25 * Math.cos(back)];
+    const wr = [sh[0] + f * (1.2 - 1.1 * A) * 0.2, sh[1] - 0.08];
+    const d = Math.hypot(wr[0] - sh[0], wr[1] - sh[1]);
+    const drop = Math.sqrt(Math.max(0, 0.135 * 0.135 - (d / 2) * (d / 2)));
+    const el = [(sh[0] + wr[0]) / 2, (sh[1] + wr[1]) / 2 - drop];
+    frames.push(standingFrame(time, rand, s.facingRight, { an: ankle, kn: knee, hip, sh, el, wr, nose: [sh[0] + f * 0.03, sh[1] + 0.09] }));
+  }
+  return { aspect: s.aspect, frames };
+}
+
+export const SLED_PULL_SAMPLE_FRESH = sledPullSet({ pulls: 24, cycle: 1.4, seed: 51, overrides: { 10: { swing: 0 } } });
+const pullTired = {};
+for (let k = 11; k <= 28; k++) pullTired[k] = { swing: 0 };
+export const SLED_PULL_SAMPLE_TIRED = sledPullSet({ pulls: 28, cycle: 1.4, slowBy: 0.5, seed: 53, overrides: pullTired, restAfter: { 16: 5, 23: 7 } });

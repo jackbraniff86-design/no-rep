@@ -87,7 +87,7 @@ async function addSamples(stationKey) {
 
 async function home() {
   const clips = await store.allClips();
-  const tiles = Object.values(STATIONS).sort((a, b) => b.number - a.number).map((st) => {
+  const tiles = Object.values(STATIONS).sort((a, b) => a.number - b.number).map((st) => {
     const last = clips.filter((c) => c.station === st.key).pop();
     return `<a class="tile ${st.color} big" href="#/s/${st.key}">
       <div class="row"><span class="kicker">Station ${two(st.number)} · Side-on</span><span class="arrow">↗</span></div>
@@ -221,7 +221,7 @@ async function result(id) {
       <span class="kicker">Cue</span><p class="lead">${esc(c.fix.cue)}</p>
       <span class="kicker">Drill</span><p class="strong">${esc(c.fix.drill)}</p>
     </div>
-    <p class="kicker section">Every ${clip.station === 'rowing' ? 'stroke' : 'rep'}</p>
+    <p class="kicker section">Every ${st.unit}</p>
     <div class="player" style="aspect-ratio:${track.aspect.toFixed(4)};width:${maxW}">
       ${videoUrl ? `<video src="${videoUrl}" muted playsinline preload="auto"></video>` : ''}
       <canvas></canvas>
@@ -340,7 +340,7 @@ async function compare(id) {
       <div class="tile panel">
         ${today.loop ? '<canvas class="ghost"></canvas>' : '<p class="strong">Nothing to overlay for this clip.</p>'}
         <div class="legend"><span><i class="bar-white"></i>${day(today.date, false)}</span><span><i class="bar-lilac"></i>${day(against.date, false)}</span></div>
-        <p class="small dim">One typical ${today.station === 'rowing' ? 'stroke' : 'rep'} from each clip, lined up at the ankle and slowed down.</p>
+        <p class="small dim">One typical ${st.unit} from each clip, lined up at the ankle and slowed down.</p>
       </div>
       <div class="tile panel list table">
         <div class="line head"><span class="grow"></span><span class="then">${day(against.date, false)}</span><span class="now">${day(today.date, false)}</span></div>
