@@ -22,7 +22,7 @@ function cleanup() { for (const fn of cleanups) { try { fn(); } catch (e) { /* i
 // The analysis in progress, if any.
 let job = null;
 
-async function startJob(stationKey, source) {
+async function startJob(stationKey, source, isDemo = false) {
   const st = STATIONS[stationKey];
   const signal = { cancelled: false };
   job = { station: stationKey, phase: 'model', p: 0, signal };
@@ -51,7 +51,7 @@ async function startJob(stationKey, source) {
     }
     const clip = await store.saveClip({
       id: store.newId(), station: stationKey, date: Date.now(), analysis, coaching: st.coach(analysis),
-      loop: st.loop(track, analysis), isSample: false, hasVideo: false, note: '',
+      loop: st.loop(track, analysis), isSample: isDemo, hasVideo: false, note: '',
     }, track, file);
     job = null;
     location.hash = `#/c/${clip.id}`;
@@ -158,10 +158,10 @@ async function station(key) {
     body += `<p class="kicker section">Your clips</p>` + [...history].reverse().map((c) => `
       <a class="tile panel slim row" href="#/c/${c.id}">
         <span class="score ${scoreColor(c.coaching.score)}">${c.coaching.score}</span>
-        <span class="grow"><b>${day(c.date)}</b>${c.isSample ? ' <span class="pill">Sample</span>' : ''}<br>
+        <span class="grow"><b>${day(c.date)}</b>${c.isSample ? ` <span class="pill">${c.hasVideo ? 'Demo' : 'Sample'}</span>` : ''}<br>
           <span class="dim">${esc(c.coaching.verdictLine)}</span></span>
         <span class="dim">›</span></a>`).join('');
-    if (history.some((c) => c.isSample)) body += `<button class="link" data-act="clear-samples">Clear the sample sets</button>`;
+    if (history.some((c) => c.isSample)) body += `<button class="link" data-act="clear-samples">Clear the sample and demo clips</button>`;
   }
   const busy = job && job.station === key && (job.phase === 'model' || job.phase === 'tracking');
   app.innerHTML = `
@@ -174,6 +174,8 @@ async function station(key) {
       <label class="btn panel ${busy ? 'off' : ''}"><input type="file" accept="video/*" data-act="pick" hidden ${busy ? 'disabled' : ''}>Choose a video</label>
       <button class="btn panel" data-act="samples">Try a sample set</button>
     </div>
+    ${st.demo ? `<button class="btn panel ${busy ? 'off' : ''}" data-act="demo">Try it on a real video</button>
+    <p class="small dim">${st.demo.note}</p>` : ''}
     ${body}`;
   app.onchange = (e) => {
     if (e.target.dataset.act === 'pick' && e.target.files[0]) startJob(key, e.target.files[0]);
@@ -181,6 +183,7 @@ async function station(key) {
   app.onclick = async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'samples') addSamples(key);
+    if (act === 'demo' && !busy) startJob(key, st.demo.url, true);
     if (act === 'clear-samples') { await store.clearSamples(key); render(); }
     if (act === 'cancel-job') { if (job) job.signal.cancelled = true; job = null; render(); }
   };
@@ -208,7 +211,7 @@ async function result(id) {
     <a class="back" href="#/s/${clip.station}" aria-label="Back">‹</a>
     <div class="row left head">
       <span class="scorebox ${scoreColor(c.score)}">${c.score}</span>
-      <span><span class="kicker">${day(clip.date)}${clip.isSample ? ' · Sample' : ''}</span>
+      <span><span class="kicker">${day(clip.date)}${clip.isSample ? (clip.hasVideo ? ' · Demo' : ' · Sample') : ''}</span>
         <div class="verdict">${esc(c.verdictLine)}</div>
         <span class="dim">${esc(st.subline(a))}</span></span>
     </div>

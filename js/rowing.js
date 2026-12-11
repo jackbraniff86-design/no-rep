@@ -176,7 +176,7 @@ export function analyseRowing(track, rules = ROWING_RULES) {
       verdict: faults.length === 0 ? 'good' : faults.length === 1 ? 'close' : 'noRep',
     });
   }
-  if (out.strokes.length < 4) {
+  if (out.strokes.length < 3) {
     return fail("I couldn't find enough full strokes in that clip. Film at least ten strokes, side-on.");
   }
 

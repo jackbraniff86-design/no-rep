@@ -81,6 +81,7 @@ export const STATIONS = {
     promise: 'You get a score, every faulty stroke with its timestamp, and the one fix to work on.',
     footnote: 'Judged from tracked joints only. The app cannot see the monitor, so it knows nothing about your pace. Treat cues as a starting point, and stop if anything hurts.',
     analyse: analyseRowing, coach: coachRowing, loop: rowingLoop,
+    demo: { url: 'demo/rowing-side.mp4', note: 'A 12-second stock clip from Pexels, tracked and judged on your phone like your own video would be.' },
     samples: () => [rowingTrack(ROW_SAMPLE_FRESH), rowingTrack(ROW_SAMPLE_TIRED)],
     legend: [['good', 'Clean'], ['close', 'One fault'], ['noRep', 'Two or more']],
     items: (a) => a.strokes.map((s) => ({
