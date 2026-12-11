@@ -122,10 +122,9 @@
 
     const APP = 'app/';
     const KEY = 'norep-email';
-    // Where sign-ups are saved. EMPTY FOR NOW: until this is set, an email is only remembered in the
-    // visitor's own browser and nobody receives it. The plan is the Box / AI Athlete leads list
-    // (https://www.aiathlete.co.uk/api/leads), once that server is set to accept posts from this page.
-    const ENDPOINT = '';
+    // Where sign-ups are saved: the Box server's leads list. That one route accepts posts from this
+    // page only, and sends the contact to GoHighLevel tagged no-rep / no-rep-signup.
+    const ENDPOINT = 'https://www.aiathlete.co.uk/api/no-rep/signup';
 
     const known = (() => { try { return localStorage.getItem(KEY); } catch (e) { return null; } })();
     for (const slot of document.querySelectorAll('[data-signup]')) {
@@ -147,8 +146,8 @@
           try {
             await Promise.race([
               fetch(ENDPOINT, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-                body: JSON.stringify({ email, tool: 'no-rep', marketing: form.marketing.checked, from: 'no-rep-landing' }),
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, marketing: form.marketing.checked, from: 'no-rep-landing' }),
               }),
               new Promise((resolve) => setTimeout(resolve, 2500)),
             ]);
