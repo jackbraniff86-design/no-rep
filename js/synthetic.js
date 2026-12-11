@@ -1,0 +1,211 @@
+// Made-up stick figures. Used two ways: the tests check the judges against sets
+// where the right answer is known, and the app's "sample set" shows the whole
+// flow without filming.
+
+import { J, emptyFrame } from './pose.js';
+
+function noiseSource(seed, size) {
+  let s = BigInt(seed);
+  const mask = (1n << 64n) - 1n;
+  return () => {
+    s = (s * 6364136223846793005n + 1442695040888963407n) & mask;
+    return (Number((s >> 33n) % 20001n) / 10000 - 1) * size;
+  };
+}
+const ease = (x) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, x)))) / 2;
+
+function put(f, rand, nearIsLeft, name, p) {
+  const near = { an: [J.lAn, J.rAn], kn: [J.lKn, J.rKn], hip: [J.lHip, J.rHip], sh: [J.lSh, J.rSh], el: [J.lEl, J.rEl], wr: [J.lWr, J.rWr] }[name];
+  const a = nearIsLeft ? near[0] : near[1], b = nearIsLeft ? near[1] : near[0];
+  f.p[a] = [p[0] + rand(), p[1] + rand(), 0.9];
+  f.p[b] = [p[0] + 0.008 + rand(), p[1] + rand(), 0.4];
+}
+
+// ---------- Wall balls ----------
+
+export function wallBallSet(opts = {}) {
+  return {
+    reps: 20, fps: 15, cycle: 2.0, slowBy: 0, margins: [0.15], restAfter: {}, noThrow: [],
+    noise: 0.003, seed: 7, facingRight: true, aspect: 9 / 16, ...opts,
+  };
+}
+
+function wbTimetable(s) {
+  const starts = [], lengths = [];
+  let t = 1.0;
+  for (let r = 0; r < s.reps; r++) {
+    const len = s.cycle + s.slowBy * r / Math.max(1, s.reps - 1);
+    starts.push(t); lengths.push(len);
+    t += len + (s.restAfter[r + 1] || 0);
+  }
+  return { starts, lengths, end: t + 1.0 };
+}
+
+/** Clip time of the bottom of a rep (1-based), for checking timestamps in tests. */
+export function wallBallBottomTime(s, rep) {
+  const { starts, lengths } = wbTimetable(s);
+  return starts[rep - 1] + 0.35 * lengths[rep - 1];
+}
+
+export function wallBallTrack(s) {
+  const rand = noiseSource(s.seed, s.noise);
+  const { starts, lengths, end } = wbTimetable(s);
+  const shin = 0.2, thigh = 0.2, torso = 0.25;
+  const dir = s.facingRight ? 1 : -1;
+  const ankle = [s.aspect / 2 - dir * 0.03, 0.12];
+  const frames = [];
+  const count = Math.floor(end * s.fps);
+  for (let i = 0; i <= count; i++) {
+    const time = i / s.fps;
+    let depth = 1, reach = 0;
+    let r = -1;
+    for (let k = 0; k < starts.length; k++) if (starts[k] <= time) r = k;
+    if (r >= 0 && time < starts[r] + lengths[r]) {
+      const phase = (time - starts[r]) / lengths[r];
+      const bottom = -(s.margins.length ? s.margins[Math.min(r, s.margins.length - 1)] : 0.15);
+      if (phase < 0.35) depth = 1 + (bottom - 1) * ease(phase / 0.35);
+      else if (phase < 0.6) depth = bottom + (1 - bottom) * ease((phase - 0.35) / 0.25);
+      if (!s.noThrow.includes(r + 1)) {
+        if (phase > 0.5 && phase <= 0.7) reach = ease((phase - 0.5) / 0.2);
+        else if (phase > 0.7) reach = 1 - ease((phase - 0.7) / 0.25);
+      }
+    }
+    const q = Math.min(1, Math.max(0, 1 - depth));
+    const a = 0.4 * q, lean = 0.5 * q;
+    const knee = [ankle[0] + dir * shin * Math.sin(a), ankle[1] + shin * Math.cos(a)];
+    const dy = depth * shin;
+    const hip = [knee[0] - dir * Math.sqrt(Math.max(0, thigh * thigh - dy * dy)), knee[1] + dy];
+    const shoulder = [hip[0] + dir * torso * Math.sin(lean), hip[1] + torso * Math.cos(lean)];
+    const wrist = [shoulder[0] + dir * 0.08 * (1 - reach * 0.5), shoulder[1] + 0.02 + reach * 0.26];
+    const elbow = [(shoulder[0] + wrist[0]) / 2 + dir * 0.04 * (1 - reach), (shoulder[1] + wrist[1]) / 2 - 0.03 * (1 - reach)];
+    const f = emptyFrame(time);
+    const nearIsLeft = !s.facingRight;
+    put(f, rand, nearIsLeft, 'an', ankle);
+    put(f, rand, nearIsLeft, 'kn', knee);
+    put(f, rand, nearIsLeft, 'hip', hip);
+    put(f, rand, nearIsLeft, 'sh', shoulder);
+    put(f, rand, nearIsLeft, 'el', elbow);
+    put(f, rand, nearIsLeft, 'wr', wrist);
+    f.p[J.nose] = [shoulder[0] + dir * 0.03 + rand(), shoulder[1] + 0.09 + rand(), 0.9];
+    f.p[J.neck] = [shoulder[0] + rand(), shoulder[1] + 0.01 + rand(), 0.9];
+    frames.push(f);
+  }
+  return { aspect: s.aspect, frames };
+}
+
+export const WB_SAMPLE_FRESH = wallBallSet({
+  reps: 20, cycle: 2.1, slowBy: 0.2, seed: 11,
+  margins: [0.2, 0.2, 0.18, 0.2, 0.17, 0.18, 0.15, 0.16, 0.14, 0.15, 0.12, 0.13, 0.11, 0.12, 0.1, 0.11, 0.09, 0.1, 0.09, 0.1],
+});
+export const WB_SAMPLE_TIRED = wallBallSet({
+  reps: 30, cycle: 2.0, slowBy: 0.5, seed: 23, restAfter: { 20: 9 },
+  margins: [0.2, 0.2, 0.2, 0.18, 0.18, 0.17, 0.16, 0.15, 0.15, 0.14,
+    0.13, 0.13, 0.12, 0.12, 0.1, 0.1, 0.09, 0.02, 0.09, 0.08,
+    0.12, 0.09, -0.09, 0.08, -0.12, 0.01, -0.15, -0.1, 0.08, -0.18],
+});
+
+// ---------- Rowing ----------
+
+export function rowingSet(opts = {}) {
+  return {
+    strokes: 20, fps: 15, rate: 26, ratio: 1.8,
+    armsStart: 0.6, armsDur: 0.4,     // when in the drive the arms start, and how long they take (share of the drive)
+    bodyStart: 0.3,                   // when in the drive the back starts to open
+    kneesStart: 0.45,                 // when on the way back the knees start to bend
+    sCatch: 0.105,                    // how close the seat gets to the feet (0.105 = shins upright)
+    layback: 20,                      // degrees leaning back at the finish
+    slowBy: 0,                        // strokes a minute lost by the last stroke
+    overrides: {},                    // 1-based stroke number -> any of the settings above, for that stroke only
+    noise: 0.002, seed: 5, facingRight: true, aspect: 16 / 9, ...opts,
+  };
+}
+
+function rowTimetable(s) {
+  const list = [];
+  let t = 1.0;
+  for (let k = 0; k < s.strokes; k++) {
+    const o = { ...s, ...(s.overrides[k + 1] || {}) };
+    const rate = o.rate - s.slowBy * k / Math.max(1, s.strokes - 1);
+    const period = 60 / rate;
+    const drive = period / (1 + o.ratio);
+    list.push({ start: t, drive, period, o });
+    t += period;
+  }
+  return { list, end: t + 1.0 };
+}
+
+export function rowingCatchTime(s, stroke) {
+  return rowTimetable(s).list[stroke - 1].start;
+}
+
+export function rowingTrack(s) {
+  const rand = noiseSource(s.seed, s.noise);
+  const { list, end } = rowTimetable(s);
+  const shin = 0.2, thigh = 0.2, torso = 0.25, arm = 0.27, sFinish = 0.385;
+  const f = s.facingRight ? 1 : -1;
+  const ankle = [s.aspect / 2 + f * 0.2, 0.25];
+  const frames = [];
+  const count = Math.floor(end * s.fps);
+  for (let i = 0; i <= count; i++) {
+    const time = i / s.fps;
+    let L = 0, B = 0, A = 0;
+    let o = list.length ? list[0].o : s;
+    let k = -1;
+    for (let j = 0; j < list.length; j++) if (list[j].start <= time) k = j;
+    if (k >= 0) {
+      const st = list[k];
+      o = st.o;
+      const into = time - st.start;
+      if (into < st.drive) {
+        const p = into / st.drive;
+        L = ease(p / 0.6);
+        B = ease((p - o.bodyStart) / 0.5);
+        A = ease((p - o.armsStart) / o.armsDur);
+      } else if (into < st.period) {
+        const q = (into - st.drive) / (st.period - st.drive);
+        A = 1 - ease(q / 0.3);
+        B = 1 - ease((q - 0.15) / 0.4);
+        L = 1 - ease((q - o.kneesStart) / (1 - o.kneesStart));
+        // settle into the NEXT stroke's catch position if it differs
+        const next = list[k + 1] ? list[k + 1].o : o;
+        o = { ...o, sCatch: o.sCatch + (next.sCatch - o.sCatch) * (1 - L) };
+      } else {
+        o = list[k + 1] ? list[k + 1].o : o;
+      }
+    }
+    const seat = o.sCatch + (sFinish - o.sCatch) * L;
+    const hip = [ankle[0] - f * seat, ankle[1] + 0.03];
+    // Knee: where a shin from the ankle and a thigh from the hip meet, above the line between them.
+    const dx = hip[0] - ankle[0], dy = hip[1] - ankle[1];
+    const d = Math.min(Math.hypot(dx, dy), shin + thigh - 1e-6);
+    const along = (shin * shin - thigh * thigh + d * d) / (2 * d);
+    const up = Math.sqrt(Math.max(0, shin * shin - along * along));
+    const ux = dx / d, uy = dy / d;
+    const knee = [ankle[0] + ux * along + (f > 0 ? uy : -uy) * up, ankle[1] + uy * along + Math.abs(ux) * up];
+    const phi = (25 - (25 + o.layback) * B) * Math.PI / 180;
+    const shoulder = [hip[0] + f * torso * Math.sin(phi), hip[1] + torso * Math.cos(phi)];
+    const reach = arm * (1 - 0.55 * A);
+    const wy = hip[1] + 0.13;
+    const wrist = [shoulder[0] + f * Math.sqrt(Math.max(0, reach * reach - (shoulder[1] - wy) ** 2)), wy];
+    const mx = (shoulder[0] + wrist[0]) / 2, my = (shoulder[1] + wrist[1]) / 2;
+    const drop = Math.sqrt(Math.max(0, (arm / 2) ** 2 - (reach / 2) ** 2));
+    const elbow = [mx - f * drop * 0.3, my - drop];
+    const fr = emptyFrame(time);
+    const nearIsLeft = !s.facingRight;
+    put(fr, rand, nearIsLeft, 'an', ankle);
+    put(fr, rand, nearIsLeft, 'kn', knee);
+    put(fr, rand, nearIsLeft, 'hip', hip);
+    put(fr, rand, nearIsLeft, 'sh', shoulder);
+    put(fr, rand, nearIsLeft, 'el', elbow);
+    put(fr, rand, nearIsLeft, 'wr', wrist);
+    fr.p[J.nose] = [shoulder[0] + f * 0.03 + rand(), shoulder[1] + 0.09 + rand(), 0.9];
+    fr.p[J.neck] = [shoulder[0] + rand(), shoulder[1] + 0.01 + rand(), 0.9];
+    frames.push(fr);
+  }
+  return { aspect: s.aspect, frames };
+}
+
+export const ROW_SAMPLE_FRESH = rowingSet({ strokes: 24, rate: 26, ratio: 1.8, seed: 31, overrides: { 9: { armsStart: 0, armsDur: 0.5 } } });
+const tiredOverrides = {};
+for (let k = 13; k <= 30; k++) tiredOverrides[k] = { armsStart: 0, armsDur: 0.5, ...(k >= 22 ? { ratio: 1.0, kneesStart: 0.05 } : {}) };
+export const ROW_SAMPLE_TIRED = rowingSet({ strokes: 30, rate: 29, ratio: 1.5, slowBy: 4, seed: 37, overrides: tiredOverrides });

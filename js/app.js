@@ -1,0 +1,398 @@
+// The screens. Four of them, picked by the address after the #:
+//   #/            home
+//   #/s/<station> one station: film, history, trend
+//   #/c/<id>      one clip's result
+//   #/c/<id>/vs   that clip against an earlier one (ghost overlay)
+
+import { STATIONS, COMING } from './stations.js';
+import { clock, duration, frameAt } from './pose.js';
+import * as store from './store.js';
+import { trackVideo } from './tracker.js';
+import { drawFrame, drawGhost, barChart, lineChart, COLORS } from './draw.js';
+
+const app = document.getElementById('app');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const day = (ms, withYear = true) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
+const two = (n) => String(n).padStart(2, '0');
+const scoreColor = (s) => (s >= 85 ? 'mint' : s >= 65 ? 'mustard' : 'coral');
+
+let cleanups = [];
+function cleanup() { for (const fn of cleanups) { try { fn(); } catch (e) { /* ignore */ } } cleanups = []; }
+
+// The analysis in progress, if any.
+let job = null;
+
+async function startJob(stationKey, source) {
+  const st = STATIONS[stationKey];
+  const signal = { cancelled: false };
+  job = { station: stationKey, phase: 'model', p: 0, signal };
+  render();
+  try {
+    const file = typeof source === 'string' ? await (await fetch(source)).blob() : source;
+    const track = await trackVideo(file, {
+      fps: st.fps, signal,
+      onProgress: (phase, p) => {
+        if (!job || job.signal !== signal) return;
+        const changed = job.phase !== phase;
+        job.phase = phase; job.p = p;
+        if (changed) render();
+        else {
+          const bar = document.getElementById('job-bar');
+          if (bar) bar.style.width = `${Math.round(p * 100)}%`;
+        }
+      },
+    });
+    if (signal.cancelled) return;
+    const analysis = st.analyse(track);
+    if (analysis.retake) {
+      job = { station: stationKey, phase: 'retake', message: analysis.retake, signal };
+      render();
+      return;
+    }
+    const clip = await store.saveClip({
+      id: store.newId(), station: stationKey, date: Date.now(), analysis, coaching: st.coach(analysis),
+      loop: st.loop(track, analysis), isSample: false, hasVideo: false, note: '',
+    }, track, file);
+    job = null;
+    location.hash = `#/c/${clip.id}`;
+  } catch (e) {
+    if (signal.cancelled || e.message === 'cancelled') return;
+    console.error(e);
+    const offline = !navigator.onLine;
+    job = {
+      station: stationKey, phase: 'failed', signal,
+      message: offline ? 'The tracking model needs a connection the first time. Get online and try again.' : (e.message || "That didn't work. Try another clip."),
+    };
+    render();
+  }
+}
+
+async function addSamples(stationKey) {
+  const st = STATIONS[stationKey];
+  await store.clearSamples(stationKey);
+  const [fresh, tired] = st.samples();
+  const make = async (track, date) => {
+    const analysis = st.analyse(track);
+    return store.saveClip({
+      id: store.newId(), station: stationKey, date, analysis, coaching: st.coach(analysis),
+      loop: st.loop(track, analysis), isSample: true, hasVideo: false, note: '',
+    }, track, null);
+  };
+  await make(fresh, Date.now() - 35 * 86400000);
+  const today = await make(tired, Date.now());
+  location.hash = `#/c/${today.id}`;
+}
+
+// ---------- Home ----------
+
+async function home() {
+  const clips = await store.allClips();
+  const tiles = Object.values(STATIONS).sort((a, b) => b.number - a.number).map((st) => {
+    const last = clips.filter((c) => c.station === st.key).pop();
+    return `<a class="tile ${st.color} big" href="#/s/${st.key}">
+      <div class="row"><span class="kicker">Station ${two(st.number)} · Side-on</span><span class="arrow">↗</span></div>
+      <div class="tile-title">${st.name}</div>
+      ${last ? `<div class="row left"><span class="huge">${last.coaching.score}</span>
+          <span><span class="kicker">Last set</span><br><b>${esc(last.coaching.verdictLine)}</b></span></div>
+          <p class="strong">Fix: ${esc(last.coaching.fix.title)}</p>`
+        : `<p class="strong">${st.blurb}</p>`}
+    </a>`;
+  }).join('');
+  const coming = COMING.map((c) => `<div class="tile panel slim row">
+      <span class="num">${two(c.number)}</span>
+      <span class="grow"><b>${c.name}</b><br><span class="dim">${c.measures}</span></span>
+      <span class="pill ${c.phase === 'Next' ? 'lilac' : ''}">${c.phase}</span></div>`).join('');
+  app.innerHTML = `
+    <p class="kicker top">No Rep</p>
+    <h1>Film a set.<br>Fix <em>one</em> thing.</h1>
+    ${tiles}
+    <p class="kicker section">Coming next</p>
+    ${coming}
+    <p class="small dim">Your video is analysed on this phone and never uploaded. To keep this on your home screen, use Share, then Add to Home Screen.</p>
+    <p class="small dim">Not affiliated with or endorsed by HYROX.</p>`;
+}
+
+// ---------- Station ----------
+
+function jobTile(stationKey) {
+  if (!job || job.station !== stationKey) return '';
+  if (job.phase === 'model' || job.phase === 'tracking') {
+    const label = job.phase === 'model' ? 'Getting the tracker ready' : 'Tracking your joints';
+    return `<div class="tile mint"><div class="row"><span class="kicker">${label}</span>
+        <button class="x" data-act="cancel-job" aria-label="Cancel">✕</button></div>
+      <div class="bar"><div id="job-bar" style="width:${Math.round(job.p * 100)}%"></div></div>
+      <p>${job.phase === 'model' ? 'A one-off download of about 9 MB the first time.' : "This happens on your phone. The video isn't uploaded. Keep this screen open."}</p></div>`;
+  }
+  return `<div class="tile mustard"><div class="row"><span class="kicker">${job.phase === 'retake' ? 'Retake needed' : "That didn't work"}</span>
+      <button class="x" data-act="cancel-job" aria-label="Dismiss">✕</button></div>
+    <p class="strong">${esc(job.message)}</p></div>`;
+}
+
+async function station(key) {
+  const st = STATIONS[key];
+  if (!st) { location.hash = '#/'; return; }
+  const history = (await store.allClips()).filter((c) => c.station === key);
+  let body = '';
+  if (!history.length) {
+    body = `<div class="tile lilac"><span class="kicker">How to film it</span>
+      ${st.howTo.map((t, i) => `<div class="step"><b>${i + 1}</b><span>${t}</span></div>`).join('')}
+      <p class="strong">${st.promise}</p></div>`;
+  } else {
+    if (history.length >= 2) {
+      const pts = history.map((c) => ({ v: st.trend(c.analysis).v, label: day(c.date, false) }));
+      const last = st.trend(history[history.length - 1].analysis);
+      const change = pts[pts.length - 1].v - pts[0].v;
+      const improved = last.better === 'down' ? change <= 0 : change >= 0;
+      body += `<div class="tile ${improved ? 'mint' : 'mustard'}"><span class="kicker">${st.trendTitle}</span>
+        <div class="row left"><span class="huge">${last.text}</span><b>${st.trendChange(change)}</b></div>
+        ${lineChart(pts)}<p class="small">${st.trendNote}</p></div>`;
+    }
+    const keys = history.map((c) => c.coaching.fatigueKey).filter(Boolean);
+    if (keys.length >= 2) {
+      const counts = {};
+      for (const k of keys) counts[k] = (counts[k] || 0) + 1;
+      const [top, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+      body += `<div class="tile lilac"><span class="kicker">What breaks first</span>
+        <p class="lead">${st.fatigueNames[top] || 'Form'} goes first in ${n} of your ${history.length} clips.</p></div>`;
+    }
+    body += `<p class="kicker section">Your clips</p>` + [...history].reverse().map((c) => `
+      <a class="tile panel slim row" href="#/c/${c.id}">
+        <span class="score ${scoreColor(c.coaching.score)}">${c.coaching.score}</span>
+        <span class="grow"><b>${day(c.date)}</b>${c.isSample ? ' <span class="pill">Sample</span>' : ''}<br>
+          <span class="dim">${esc(c.coaching.verdictLine)}</span></span>
+        <span class="dim">›</span></a>`).join('');
+    if (history.some((c) => c.isSample)) body += `<button class="link" data-act="clear-samples">Clear the sample sets</button>`;
+  }
+  const busy = job && job.station === key && (job.phase === 'model' || job.phase === 'tracking');
+  app.innerHTML = `
+    <a class="back" href="#/" aria-label="Back">‹</a>
+    <p class="kicker">Station ${two(st.number)}</p>
+    <h1>${st.name === st.italic ? `<em>${st.name}</em>` : st.name.replace(st.italic, `<em>${st.italic}</em>`)}</h1>
+    ${jobTile(key)}
+    <label class="btn coral ${busy ? 'off' : ''}"><input type="file" accept="video/*" capture="environment" data-act="pick" hidden ${busy ? 'disabled' : ''}>Film a set</label>
+    <div class="two">
+      <label class="btn panel ${busy ? 'off' : ''}"><input type="file" accept="video/*" data-act="pick" hidden ${busy ? 'disabled' : ''}>Choose a video</label>
+      <button class="btn panel" data-act="samples">Try a sample set</button>
+    </div>
+    ${body}`;
+  app.onchange = (e) => {
+    if (e.target.dataset.act === 'pick' && e.target.files[0]) startJob(key, e.target.files[0]);
+  };
+  app.onclick = async (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'samples') addSamples(key);
+    if (act === 'clear-samples') { await store.clearSamples(key); render(); }
+    if (act === 'cancel-job') { if (job) job.signal.cancelled = true; job = null; render(); }
+  };
+}
+
+// ---------- Result ----------
+
+async function result(id) {
+  const clip = await store.getClip(id);
+  if (!clip) { location.hash = '#/'; return; }
+  const st = STATIONS[clip.station];
+  const [track, video, all] = await Promise.all([store.getTrack(id), clip.hasVideo ? store.getVideo(id) : null, store.allClips()]);
+  const a = clip.analysis, c = clip.coaching;
+  const items = st.items(a);
+  const flagged = items.filter((i) => i.verdict !== 'good');
+  const others = all.filter((x) => x.station === clip.station && x.id !== id);
+  const chart = st.chart(a);
+  const dotLabel = st.dotLabel(a);
+  const total = duration(track);
+  const videoUrl = video ? URL.createObjectURL(video) : null;
+  if (videoUrl) cleanups.push(() => URL.revokeObjectURL(videoUrl));
+  const maxW = `min(100%, calc(62vh * ${track.aspect.toFixed(4)}))`;
+
+  app.innerHTML = `
+    <a class="back" href="#/s/${clip.station}" aria-label="Back">‹</a>
+    <div class="row left head">
+      <span class="scorebox ${scoreColor(c.score)}">${c.score}</span>
+      <span><span class="kicker">${day(clip.date)}${clip.isSample ? ' · Sample' : ''}</span>
+        <div class="verdict">${esc(c.verdictLine)}</div>
+        <span class="dim">${esc(st.subline(a))}</span></span>
+    </div>
+    <div class="tile ${c.fix.key === 'none' ? 'mint' : 'mustard'} big">
+      <div class="row"><span class="kicker">The one fix</span>
+        ${c.fix.secondsPer100 >= 2 ? `<span class="pill white">About ${Math.round(c.fix.secondsPer100)} s over 100 reps</span>` : ''}</div>
+      <div class="fix-title">${esc(c.fix.title)}</div>
+      <p class="strong">${esc(c.fix.why)}</p>
+      <hr>
+      <span class="kicker">Cue</span><p class="lead">${esc(c.fix.cue)}</p>
+      <span class="kicker">Drill</span><p class="strong">${esc(c.fix.drill)}</p>
+    </div>
+    <p class="kicker section">Every ${clip.station === 'rowing' ? 'stroke' : 'rep'}</p>
+    <div class="player" style="aspect-ratio:${track.aspect.toFixed(4)};width:${maxW}">
+      ${videoUrl ? `<video src="${videoUrl}" muted playsinline preload="auto"></video>` : ''}
+      <canvas></canvas>
+      <button class="play" data-act="play" aria-label="Play or pause">▶</button>
+      <span class="time">0:00</span>
+    </div>
+    <div class="strip">${items.map((i) => `<button class="rep ${i.verdict}" data-t="${i.t}" data-lead="${i.lead}"
+        aria-label="${i.name}${i.detail ? `, ${esc(i.detail)}` : ''}, at ${clock(i.t)}">${i.id + 1}${i.dot ? '<i></i>' : ''}</button>`).join('')}</div>
+    <div class="legend">${st.legend.map(([k, label]) => `<span><i class="${k}"></i>${label}</span>`).join('')}
+      ${dotLabel ? `<span><i class="dot"></i>${dotLabel}</span>` : ''}</div>
+    ${flagged.length ? `<div class="tile panel list">${flagged.map((i) => `<button class="line" data-t="${i.t}" data-lead="${i.lead}">
+        <b>${i.name}</b><span class="dim mono">${clock(i.t)}</span><span class="grow right">${esc(i.detail)}</span><span>▶</span></button>`).join('')}</div>` : ''}
+    <div class="tile panel"><span class="kicker">${chart.title}</span>${barChart(chart)}<p class="small dim">${chart.caption}</p></div>
+    <div class="three">${st.stats(a).map(([v, label]) => `<div class="tile panel slim"><div class="stat">${v}</div><span class="small dim">${label}</span></div>`).join('')}</div>
+    ${c.fatigueLine ? `<div class="tile lilac"><span class="kicker">As you tired</span><p class="lead">${esc(c.fatigueLine)}</p></div>` : ''}
+    ${others.length ? `<a class="tile coral row" href="#/c/${id}/vs"><span><span class="kicker">Compare</span>
+        <p class="lead">Ghost overlay against an earlier clip</p></span><span class="arrow">↗</span></a>` : ''}
+    <div class="tile panel"><span class="kicker">Coach</span>
+      <textarea rows="2" placeholder="Add a note to this clip">${esc(clip.note || '')}</textarea>
+      <button class="link white" data-act="share">Send analysis</button></div>
+    <p class="small dim">${st.footnote}</p>
+    <button class="link" data-act="delete">Delete this clip</button>`;
+
+  // Playback: the video if there is one, otherwise a plain clock driving the skeleton.
+  const vid = app.querySelector('video');
+  const canvas = app.querySelector('canvas');
+  const playBtn = app.querySelector('.play');
+  const timeEl = app.querySelector('.time');
+  let playing = false, clockT = 0, lastStamp = null, raf = 0;
+  const now = () => (vid ? vid.currentTime : clockT);
+  const setPlaying = (on) => {
+    playing = on;
+    playBtn.textContent = on ? '❚❚' : '▶';
+    if (vid) { if (on) vid.play().catch(() => {}); else vid.pause(); }
+    lastStamp = null;
+  };
+  const seek = (t) => {
+    const to = Math.min(Math.max(0, t), total);
+    if (vid) vid.currentTime = to; else clockT = to;
+  };
+  if (vid) vid.addEventListener('ended', () => setPlaying(false));
+  const tick = (stamp) => {
+    if (!vid && playing) {
+      if (lastStamp !== null) clockT += (stamp - lastStamp) / 1000;
+      lastStamp = stamp;
+      if (clockT >= total) { clockT = total; setPlaying(false); }
+    }
+    drawFrame(canvas, track, frameAt(track, now()), {
+      color: vid ? COLORS.mustard : COLORS.ink, kneeLine: clip.station === 'wallBalls', side: a.side,
+    });
+    timeEl.textContent = clock(now());
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  cleanups.push(() => { cancelAnimationFrame(raf); if (vid) vid.pause(); });
+
+  const note = app.querySelector('textarea');
+  note.oninput = () => store.setNote(id, note.value);
+  app.onchange = null;
+  app.onclick = async (e) => {
+    const jump = e.target.closest('[data-t]');
+    if (jump) {
+      seek(parseFloat(jump.dataset.t) - parseFloat(jump.dataset.lead || '0.5'));
+      setPlaying(true);
+      app.querySelector('.player').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'play') {
+      if (!playing && now() >= total - 0.1) seek(0);
+      setPlaying(!playing);
+    }
+    if (act === 'delete' && confirm("Delete this clip and its video? This can't be undone.")) {
+      await store.deleteClip(id);
+      location.hash = `#/s/${clip.station}`;
+    }
+    if (act === 'share') {
+      const text = [
+        `${st.name}, ${day(clip.date)}`, `Score ${c.score}. ${c.verdictLine}.`, ...st.summary(a),
+        `Fix: ${c.fix.title}. ${c.fix.why}`, c.fatigueLine, note.value ? `Note: ${note.value}` : null,
+      ].filter(Boolean).join('\n');
+      try {
+        if (navigator.share) await navigator.share({ text });
+        else { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; }
+      } catch (err) { /* the share sheet was closed */ }
+    }
+  };
+}
+
+// ---------- Compare ----------
+
+async function compare(id) {
+  const today = await store.getClip(id);
+  if (!today) { location.hash = '#/'; return; }
+  const st = STATIONS[today.station];
+  const others = (await store.allClips()).filter((x) => x.station === today.station && x.id !== id);
+  if (!others.length) { location.hash = `#/c/${id}`; return; }
+  const first = others[0];
+  const best = others.reduce((b, x) => (x.coaching.score > b.coaching.score ? x : b));
+  let against = first;
+
+  const draw = () => {
+    const rowsNow = st.compare(today.analysis), rowsThen = st.compare(against.analysis);
+    const arrow = (better) => (better === 0 ? '' : `<i class="${better > 0 ? 'up' : 'down'}" aria-label="${better > 0 ? 'better' : 'worse'}">${better > 0 ? '↗' : '↘'}</i>`);
+    const rows = [`<div class="line"><span class="grow">Score</span><span class="then">${against.coaching.score}</span>
+        <span class="now">${today.coaching.score}${arrow(today.coaching.score - against.coaching.score)}</span></div>`]
+      .concat(rowsNow.map(([label, text, good], i) => `<div class="line"><span class="grow">${label}</span>
+        <span class="then">${rowsThen[i][1]}</span>
+        <span class="now">${text}${good === null ? '' : arrow(Math.abs(good - rowsThen[i][2]) < 1e-9 ? 0 : good - rowsThen[i][2])}</span></div>`));
+    app.innerHTML = `
+      <a class="back" href="#/c/${id}" aria-label="Back">‹</a>
+      <p class="kicker">Compare</p>
+      <h1>You against <em>you</em></h1>
+      ${best.id !== first.id ? `<div class="seg"><button data-pick="first" class="${against.id === first.id ? 'on' : ''}">First clip</button>
+        <button data-pick="best" class="${against.id === best.id ? 'on' : ''}">Best clip</button></div>` : ''}
+      <div class="tile panel">
+        ${today.loop ? '<canvas class="ghost"></canvas>' : '<p class="strong">Nothing to overlay for this clip.</p>'}
+        <div class="legend"><span><i class="bar-white"></i>${day(today.date, false)}</span><span><i class="bar-lilac"></i>${day(against.date, false)}</span></div>
+        <p class="small dim">One typical ${today.station === 'rowing' ? 'stroke' : 'rep'} from each clip, lined up at the ankle and slowed down.</p>
+      </div>
+      <div class="tile panel list table">
+        <div class="line head"><span class="grow"></span><span class="then">${day(against.date, false)}</span><span class="now">${day(today.date, false)}</span></div>
+        ${rows.join('')}
+      </div>`;
+    cleanup();
+    const canvas = app.querySelector('canvas.ghost');
+    if (canvas) {
+      const period = 2.6;
+      let raf = 0;
+      const tick = (stamp) => {
+        drawGhost(canvas, today.loop, against.loop, ((stamp / 1000) % period) / period);
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+      cleanups.push(() => cancelAnimationFrame(raf));
+    }
+  };
+  draw();
+  app.onchange = null;
+  app.onclick = (e) => {
+    const pick = e.target.closest('[data-pick]')?.dataset.pick;
+    if (pick) { against = pick === 'best' ? best : first; draw(); }
+  };
+}
+
+// ---------- Router ----------
+
+async function render() {
+  cleanup();
+  app.onclick = null;
+  app.onchange = null;
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  try {
+    if (parts[0] === 's') await station(parts[1]);
+    else if (parts[0] === 'c' && parts[2] === 'vs') await compare(parts[1]);
+    else if (parts[0] === 'c') await result(parts[1]);
+    else await home();
+  } catch (e) {
+    console.error(e);
+    app.innerHTML = `<a class="back" href="#/" aria-label="Back">‹</a><div class="tile mustard"><span class="kicker">Something went wrong</span>
+      <p class="strong">${esc(e.message || e)}</p></div>`;
+  }
+}
+
+let lastHash = null;
+window.addEventListener('hashchange', () => {
+  if (location.hash !== lastHash) { lastHash = location.hash; window.scrollTo(0, 0); }
+  render();
+});
+lastHash = location.hash;
+render();
+
+// For testing from the console: analyse a video by address.
+window.noRep = { analyseUrl: (url, stationKey = 'wallBalls') => startJob(stationKey, url) };
