@@ -75,5 +75,14 @@ console.log('6. Sample pushes and the ghost loop');
   check(sledPushLoop(tt, at)?.length === 36 && sledPushLoop(tf, af)?.length === 36, 'ghost loops cut');
   check(JSON.stringify(tt).length < 1_500_000, `track size ${Math.round(JSON.stringify(tt).length / 1024)} KB`);
 }
+console.log('\nSpeed and style');
+{
+  const { a } = push({});
+  const typical = a.strides.map((x) => x.speed).sort((x, y) => x - y)[Math.floor(a.strides.length / 2)];
+  check(near(typical, 0.84, 0.08), `each stride's speed is about 0.84 m/s (90 steps a minute of 56 cm): ${typical.toFixed(2)}`);
+  const slow = push({ stepLenEnd: 1.0 }).a;
+  check(slow.lateSpeed < slow.earlySpeed * 0.9, `shorter steps late show as slower: ${slow.earlySpeed.toFixed(2)} -> ${slow.lateSpeed.toFixed(2)} m/s`);
+  check(push({ arms: 'straight' }).a.position === 'straight' && push({ arms: 'bent' }).a.position === 'bent', 'arm position is the push style');
+}
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed.');
 process.exit(failures ? 1 : 0);

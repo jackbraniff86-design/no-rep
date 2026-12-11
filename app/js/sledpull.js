@@ -6,7 +6,7 @@
 // bent, and whether the legs were bent. It also finds the pauses.
 // It cannot see the rope, the sled or the lines on the floor.
 
-import { Stats, angle, cutLoop } from './pose.js';
+import { Stats, angle, cutLoop, shinCm } from './pose.js';
 import { prepare, peaks, argMin, argMax, progressWhen, rank, deg } from './signal.js';
 
 /** First-pass thresholds. They need checking against real clips scored by a coach. */
@@ -14,16 +14,22 @@ export const SLED_PULL_RULES = {
   swingMin: 5,       // degrees the body must lean back during a pull, or it's arms only
   bodyBefore: 0.3,   // arms bending before the body is this far through its lean = early arms
   tallKnee: 160,     // knee angle above this at the start of a pull = standing with straight legs
+  sitKnee: 150,      // typical knee angle below this, feet planted = the sit-back style
   minTracked: 0.5,
 };
 
 export const SLED_PULL_FAULTS = { arms: 'Arms only', early: 'Arms early', tall: 'Legs straight' };
 
+// The three ways people pull. None is marked right: the style test films one length in each and
+// compares the time. Guessed from the clip (feet travelling = walking back; knees bent well below
+// standing = sitting back), and the athlete can correct it.
+export const PULL_STYLES = { hand: 'Hand over hand', sit: 'Sit back and pull', walk: 'Walk back' };
+
 export function analyseSledPull(track, rules = SLED_PULL_RULES) {
   const out = {
     station: 'sledPull', tracked: 0, retake: null, pulls: [], breaks: [], side: 'left', facingRight: true,
     rate: 0, cycle: 0, cycleSD: 0, restTotal: 0, workTime: 0, swing: 0, walks: false, shares: {},
-    earlyRate: null, lateRate: null,
+    earlyRate: null, lateRate: null, rope: 0, lengthTime: 0, style: null, earlyCycle: null, lateCycle: null,
   };
   const fail = (why) => { out.retake = why; return out; };
   if (track.frames.length < 30) return fail('That clip is too short to judge. Film at least one full length of pulling.');
@@ -74,7 +80,7 @@ export function analyseSledPull(track, rules = SLED_PULL_RULES) {
     if (bodyAt !== null && bodyAt < rules.bodyBefore) faults.push('early');
     if (knee[a] > rules.tallKnee) faults.push('tall');
     out.pulls.push({
-      id: out.pulls.length, t: t[a], pull, cycle: t[b] - t[a], top: k, swing, bodyAt, knee: knee[a], faults,
+      id: out.pulls.length, t: t[a], pull, cycle: t[b] - t[a], top: k, swing, bodyAt, knee: knee[a], faults, rope: travel * shinCm(),
       afterBreak: false, verdict: faults.length === 0 ? 'good' : faults.length === 1 ? 'close' : 'noRep',
     });
   }
@@ -99,12 +105,19 @@ export function analyseSledPull(track, rules = SLED_PULL_RULES) {
   out.restTotal = out.breaks.reduce((x, b) => x + b.seconds, 0);
   out.workTime = S.reduce((x, s) => x + s.cycle, 0) - out.restTotal;
   out.swing = Stats.median(S.map((s) => s.swing));
+  out.rope = Stats.median(S.map((s) => s.rope));
+  // First pull starting to last pull finishing: the time for the length, if the clip holds one whole length.
+  out.lengthTime = S[S.length - 1].t + S[S.length - 1].pull - S[0].t;
+  const kneeMid = Stats.median(S.map((s) => s.knee));
+  out.style = out.walks ? 'walk' : kneeMid < rules.sitKnee ? 'sit' : 'hand';
   for (const key of Object.keys(SLED_PULL_FAULTS)) out.shares[key] = S.filter((s) => s.faults.includes(key)).length / S.length;
   if (S.length >= 9) {
     const third = Math.floor(S.length / 3);
     const pace = (list) => 60 / Stats.mean(list.map((s) => Math.min(s.cycle, limit)));
     out.earlyRate = pace(S.slice(0, third));
     out.lateRate = pace(S.slice(-third));
+    out.earlyCycle = 60 / out.earlyRate;
+    out.lateCycle = 60 / out.lateRate;
   }
   return out;
 }

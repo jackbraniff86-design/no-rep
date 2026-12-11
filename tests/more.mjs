@@ -148,5 +148,14 @@ console.log('10. Sample lengths and the ghost loop');
   check(cf.fix.key === 'none' && ct.score < cf.score && ct.fix.key === 'arms' && at.breaks.length === 2, 'tired length scores lower, fix is arms, two pauses');
   check(sledPullLoop(tt, at)?.length === 36, 'ghost loop cut');
 }
+console.log('\nSled pull speed and style');
+{
+  const { a } = sled({});
+  check(a.lengthTime > 28 && a.lengthTime < 31, `20 pulls 1.5 s apart: first pull to last about 29 s (${a.lengthTime.toFixed(1)})`);
+  check(a.rope > 20 && a.rope < 150, `rope a pull is a sensible length: ${Math.round(a.rope)} cm`);
+  check(a.style === 'sit', 'bent knees and a big lean is sitting back');
+  check(sled({ knee: 170 }).a.style === 'hand', 'straight legs is hand over hand');
+  check(sled({ slowBy: 1 }).a.lateCycle > sled({ slowBy: 1 }).a.earlyCycle + 0.4, 'slowing down shows in the time a pull');
+}
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed.');
 process.exit(failures ? 1 : 0);

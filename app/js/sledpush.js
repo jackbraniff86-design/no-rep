@@ -20,6 +20,9 @@ export const SLED_PUSH_RULES = {
 
 export const PUSH_POSITIONS = { straight: 'Straight arms', bent: 'Bent arms', contact: 'Full contact' };
 
+/** Speed of one stride in m/s: two steps of `len` cm over `period` seconds. */
+const strideSpeed = (s) => (s.period > 0 ? (2 * s.len) / 100 / s.period : 0);
+
 export function analyseSledPush(track, rules = SLED_PUSH_RULES) {
   const frames = track.frames;
   const side = nearSide(track);
@@ -27,6 +30,7 @@ export function analyseSledPush(track, rules = SLED_PUSH_RULES) {
     station: 'sledPush', tracked: 0, retake: null, strides: [], stops: [], side, facingRight: true,
     speed: 0, stepRate: 0, stepLen: 0, trunk: 0, shin: 0, position: null, stopTotal: 0, periodSD: 0,
     earlyTrunk: null, lateTrunk: null, earlyLen: null, lateLen: null, earlyRate: null, lateRate: null,
+    earlySpeed: null, lateSpeed: null,
   };
   const fail = (why) => { out.retake = why; return out; };
   const short = 'I only saw you for a moment. Stand the phone still, side-on to the lane and far enough back that several metres of it are in shot.';
@@ -131,6 +135,7 @@ export function analyseSledPush(track, rules = SLED_PUSH_RULES) {
   out.trunk = Stats.median(S.map((s) => s.trunk));
   out.shin = Stats.median(S.map((s) => s.shin));
   out.stopTotal = out.stops.reduce((x, s) => x + s.seconds, 0);
+  for (const s of S) s.speed = strideSpeed(s);
 
   const elbows = [], hands = [];
   for (let i = 0; i < n; i++) {
@@ -158,6 +163,8 @@ export function analyseSledPush(track, rules = SLED_PUSH_RULES) {
     out.lateLen = Stats.mean(moved(late).map((s) => s.len));
     out.earlyRate = 120 / Stats.mean(moved(early).map((s) => s.period));
     out.lateRate = 120 / Stats.mean(moved(late).map((s) => s.period));
+    out.earlySpeed = Stats.mean(moved(early).map((s) => s.speed));
+    out.lateSpeed = Stats.mean(moved(late).map((s) => s.speed));
   }
   return out;
 }

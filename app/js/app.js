@@ -192,6 +192,7 @@ async function station(key) {
     </div>
     ${st.demo ? `<button class="btn panel ${busy ? 'off' : ''}" data-act="demo">Try it on a real video</button>
     <p class="small dim">${st.demo.note}</p>` : ''}
+    ${st.styles ? styleTest(st, history) : ''}
     ${body}`;
   app.onchange = (e) => {
     if (e.target.dataset.act === 'pick' && e.target.files[0]) startJob(key, e.target.files[0]);
@@ -204,6 +205,46 @@ async function station(key) {
     if (act === 'clear-samples') { await store.clearSamples(key); render(); }
     if (act === 'cancel-job') { if (job) job.signal.cancelled = true; job = null; render(); }
   };
+}
+
+// The style used on a sled clip: what the athlete picked, else the app's guess.
+const styleOfClip = (st, clip) => clip.style || st.styleOf(clip.analysis);
+
+function styleTile(st, clip) {
+  const guess = st.styleOf(clip.analysis), now = styleOfClip(st, clip);
+  return `<div class="tile panel style-tile"><div class="row"><span class="kicker">Style</span>
+      <span class="small dim">${clip.style ? 'You set this' : guess ? "The app's guess. Tap to correct it." : 'Not seen. Tap the one you used.'}</span></div>
+    <div class="seg" style="grid-template-columns:repeat(${Object.keys(st.styles).length},1fr);margin-top:10px">
+      ${Object.entries(st.styles).map(([k, label]) => `<button data-act="style" data-style="${k}" class="${now === k ? 'on' : ''}">${label}</button>`).join('')}</div></div>`;
+}
+
+function paceTile(p) {
+  return `<div class="tile panel"><span class="kicker">${p.title}</span>${barChart(p)}<p class="small dim">${p.caption}</p></div>`;
+}
+
+// The style test: one clip per style, compared on speed. Real clips only, not samples.
+function styleTest(st, history) {
+  const real = history.filter((c) => !c.isSample);
+  const by = {};
+  for (const c of real) {
+    const k = styleOfClip(st, c), sc = st.styleScore(c.analysis);
+    if (!k || !sc) continue;
+    if (!by[k] || (sc.better === 'up' ? sc.v > by[k].v : sc.v < by[k].v)) by[k] = { ...sc, date: c.date };
+  }
+  const tried = Object.keys(by);
+  const better = tried.length ? by[tried[0]].better : 'up';
+  const best = tried.sort((x, y) => (better === 'up' ? by[y].v - by[x].v : by[x].v - by[y].v))[0];
+  const rows = Object.entries(st.styles).map(([k, label]) => {
+    const r = by[k];
+    const gap = r && best && k !== best ? Math.abs(Math.round((r.v / by[best].v - 1) * 100)) : 0;
+    return `<div class="row" style="padding:8px 0;border-top:1px solid rgba(0,0,0,0.15)">
+      <b>${label}</b><span>${r ? `<b>${r.text}</b>${k === best && tried.length > 1 ? ' · fastest' : gap ? ` · ${gap}% ${better === 'up' ? 'slower' : 'longer'}` : ''}` : '<span style="opacity:0.6">Not filmed yet</span>'}</span></div>`;
+  }).join('');
+  const verdict = tried.length >= 2
+    ? `<p class="lead">${st.styles[best]} is your fastest so far.</p>`
+    : `<p class="strong">Which style is fastest for you? Nobody can tell you that from a textbook: film one ${st.key === 'sledPull' ? 'length' : 'push'} in each and find out.</p>`;
+  return `<div class="tile mustard"><span class="kicker">Style test · ${st.styleWhat}</span>${verdict}${rows}
+    <p class="small" style="margin-top:10px">${st.styleHow} Best clip in each style counts. After filming, check the style on the result is right.</p></div>`;
 }
 
 // Height, asked once: it turns the tracking's shin lengths into real centimetres.
@@ -302,6 +343,8 @@ async function result(id) {
       <p class="small">Made on this phone at normal speed, so it takes as long as your clip. Keep this screen open.</p></div>` : ''}
     ${flagged.length ? `<div class="tile panel list">${flagged.map((i) => `<button class="line" data-t="${i.t}" data-lead="${i.lead}">
         <b>${i.name}</b><span class="dim mono">${clock(i.t)}</span><span class="grow right">${esc(i.detail)}</span><span>▶</span></button>`).join('')}</div>` : ''}
+    ${st.styles ? styleTile(st, clip) : ''}
+    ${st.pace ? paceTile(st.pace(a)) : ''}
     <div class="tile panel"><span class="kicker">${chart.title}</span>${barChart(chart)}<p class="small dim">${chart.caption}</p></div>
     <div class="three">${st.stats(a).map(([v, label]) => `<div class="tile panel slim"><div class="stat">${v}</div><span class="small dim">${label}</span></div>`).join('')}</div>
     ${c.fatigueLine ? `<div class="tile lilac"><span class="kicker">As you tired</span><p class="lead">${esc(c.fatigueLine)}</p></div>` : ''}
@@ -358,6 +401,13 @@ async function result(id) {
       return;
     }
     const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'style') {
+      const pick = e.target.closest('[data-style]').dataset.style;
+      clip.style = pick === st.styleOf(a) ? null : pick;
+      await store.setStyle(id, clip.style);
+      app.querySelector('.style-tile').outerHTML = styleTile(st, clip);
+      return;
+    }
     if (act === 'export' || act === 'save-export') {
       const btn = e.target.closest('[data-act]');
       if (act === 'save-export' && made) { await saveVideo(made); return; }

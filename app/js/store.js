@@ -82,6 +82,14 @@ export async function setNote(id, note) {
   await run(['clips'], 'readwrite', (tx) => { tx.objectStore('clips').put(clip); });
 }
 
+/** The style the athlete says they used, when the app's guess was wrong. Empty clears it. */
+export async function setStyle(id, style) {
+  const clip = await getClip(id);
+  if (!clip) return;
+  clip.style = style || null;
+  await run(['clips'], 'readwrite', (tx) => { tx.objectStore('clips').put(clip); });
+}
+
 export async function deleteClip(id) {
   await run(['clips', 'tracks', 'videos'], 'readwrite', (tx) => {
     tx.objectStore('clips').delete(id);
