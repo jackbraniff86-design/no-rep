@@ -115,7 +115,7 @@ async function home() {
     ${coming}
     <p class="small dim">${hasPass() ? `Race Pass active until ${day(passUntil())}.` : 'Your first clip on each station is free. <a href="#/pay" style="text-decoration:underline">Race Pass</a> for unlimited clips. Already bought one? <a href="#/pay" style="text-decoration:underline">Restore it</a>.'}</p>
     <p class="small dim">Your video is analysed on this phone and never uploaded. To keep this on your home screen, use Share, then Add to Home Screen.</p>
-    <p class="small dim">Not affiliated with or endorsed by HYROX. <a href="../" style="text-decoration:underline">About No Rep</a></p>`;
+    <p class="small dim">Not affiliated with or endorsed by HYROX. <a href="../" style="text-decoration:underline">About No Rep</a> · <a href="../legal.html" style="text-decoration:underline">Terms and privacy</a></p>`;
 }
 
 // ---------- Station ----------
@@ -287,7 +287,7 @@ function pay(stationKey) {
       <button class="btn panel" type="submit" style="margin-top:10px">Restore my pass</button>
       <p class="small dim" data-msg></p>
     </form>
-    <p class="small dim">Payments are taken by Stripe. Your first clip on each station stays free.</p>`;
+    <p class="small dim">Payments are taken by Stripe. Your first clip on each station stays free. <b>14-day money-back promise</b> on the Race Pass. By buying you agree to our <a href="../legal.html#paying" style="text-decoration:underline">terms</a>; see <a href="../legal.html#refunds" style="text-decoration:underline">refunds</a> and <a href="../legal.html#privacy" style="text-decoration:underline">privacy</a>.</p>`;
   const form = app.querySelector('#restore');
   form.onsubmit = async (e) => {
     e.preventDefault();
