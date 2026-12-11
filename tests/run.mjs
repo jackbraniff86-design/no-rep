@@ -127,7 +127,7 @@ console.log('10. Each fault on its own');
   one('arms early', { armsStart: 0, armsDur: 0.5 }, 'arms');
   one('back opens early', { bodyStart: 0 }, 'body');
   one('knees early', { kneesStart: 0.05 }, 'knees');
-  one('rushing the slide', { ratio: 0.9 }, 'rush');
+  one('rushing the slide', { ratio: 0.8 }, 'rush');
   one('over-reaching', { sCatch: 0.06 }, 'over');
   one('too much layback', { layback: 45 }, 'layback');
   one('not opening', { layback: -5 }, 'closed');

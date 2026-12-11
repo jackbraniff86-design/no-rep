@@ -107,6 +107,13 @@ export function analyseRowing(track, rules = ROWING_RULES) {
       if (seat[i] > seat[sMaxI]) sMaxI = i;
       if (armsKnown ? handle[i] > handle[fin] : seat[i] > seat[fin]) fin = i;
     }
+    // Real rowers often sit still at the finish. Take the moment the hands (or seat)
+    // first arrive there, not a random frame during the pause.
+    {
+      const sig = armsKnown ? handle : seat;
+      const reach = sig[fin] - 0.05 * (sig[fin] - sig[c0]);
+      for (let i = c0; i <= fin; i++) if (sig[i] >= reach) { fin = i; break; }
+    }
     const drive = t[fin] - t[c0], recovery = t[c1] - t[fin];
     const travel = seat[sMaxI] - seat[c0];
     if (drive < 0.15 || recovery < 0.15 || travel < 0.3) continue;
@@ -143,13 +150,14 @@ export function analyseRowing(track, rules = ROWING_RULES) {
       bodyAt = legsWhen((i) => (lean[c0] - lean[i]) / swing);
     }
     // Way back: when the knees start to bend, are the arms out and the body over?
-    let kneesEarly = false;
+    let kneesEarly = false, kneesBody = null, kneesArms = null;
     const back = lean[c1] - lean[fin];
     for (let i = fin + 1; i <= c1; i++) {
       if (L(i) <= 0.85) {
         const bodyOver = back >= 10 ? (lean[i] - lean[fin]) / back : 1;
         const armsBent = armsKnown && eMax - eMin >= 25 ? (eMax - elbow[i]) / (eMax - eMin) : 0;
         kneesEarly = bodyOver < rules.bodyOverBy || armsBent > 0.35;
+        kneesBody = bodyOver; kneesArms = armsBent;
         break;
       }
     }
@@ -164,7 +172,7 @@ export function analyseRowing(track, rules = ROWING_RULES) {
     if (recovery / drive < rules.rushBelow) faults.push('rush');
     out.strokes.push({
       id: out.strokes.length, t: t[c0], tFinish: t[fin], drive, recovery, ratio: recovery / drive,
-      armsAt, bodyAt, kneesEarly, shin: shin[c0], layback, faults,
+      armsAt, bodyAt, kneesEarly, kneesBody, kneesArms, shin: shin[c0], layback, faults,
       verdict: faults.length === 0 ? 'good' : faults.length === 1 ? 'close' : 'noRep',
     });
   }

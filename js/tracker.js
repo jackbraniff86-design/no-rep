@@ -15,6 +15,8 @@ const MAP = [
 const MIN_VISIBILITY = 0.3;
 
 let landmarkerPromise = null;
+// The tracker's clock must only ever go up, even from one video to the next.
+let lastStamp = 0;
 
 function loadLandmarker() {
   if (!landmarkerPromise) {
@@ -64,13 +66,13 @@ export async function trackVideo(source, { fps = 20, onProgress = () => {}, sign
     const total = video.duration;
     const frames = [];
     const step = 1 / fps;
-    let stamp = 0;
+    const base = lastStamp + 1000;
     for (let t = 0; t < total; t += step) {
       if (signal.cancelled) throw new Error('cancelled');
       video.currentTime = t;
       await once(video, 'seeked', 3000);
-      stamp = Math.max(stamp + 1, Math.round(t * 1000));
-      const result = landmarker.detectForVideo(video, stamp);
+      lastStamp = Math.max(lastStamp + 1, base + Math.round(t * 1000));
+      const result = landmarker.detectForVideo(video, lastStamp);
       const frame = emptyFrame(+t.toFixed(4));
       // With more than one person in shot, take the one who fills most of the frame.
       let best = null, bestHeight = -1;
