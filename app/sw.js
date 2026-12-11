@@ -1,7 +1,7 @@
 // Keeps the app working offline once it has been opened.
 // The app's own files: try the network first so updates show up, fall back to the saved copy.
 // The tracking library and model (other sites): saved copy first, since they never change.
-const CACHE = 'norep-v2';
+const CACHE = 'norep-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(

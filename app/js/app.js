@@ -198,7 +198,7 @@ async function result(id) {
   const [track, video, all] = await Promise.all([store.getTrack(id), clip.hasVideo ? store.getVideo(id) : null, store.allClips()]);
   const a = clip.analysis, c = clip.coaching;
   const items = st.items(a);
-  const flagged = items.filter((i) => i.verdict !== 'good');
+  const flagged = items.filter((i) => i.verdict !== 'good' || i.detail);
   const others = all.filter((x) => x.station === clip.station && x.id !== id);
   const chart = st.chart(a);
   const dotLabel = st.dotLabel(a);

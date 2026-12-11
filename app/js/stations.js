@@ -10,9 +10,11 @@ import { analyseSki, coachSki, skiLoop, skiClean, SKI_FAULTS, SKI_RULES } from '
 import {
   analyseSledPull, coachSledPull, sledPullLoop, sledPullClean, SLED_PULL_FAULTS, SLED_PULL_RULES,
 } from './sledpull.js';
+import { analyseSledPush, coachSledPush, sledPushLoop, PUSH_POSITIONS } from './sledpush.js';
 import {
   wallBallTrack, WB_SAMPLE_FRESH, WB_SAMPLE_TIRED, rowingTrack, ROW_SAMPLE_FRESH, ROW_SAMPLE_TIRED,
   skiTrack, SKI_SAMPLE_FRESH, SKI_SAMPLE_TIRED, sledPullTrack, SLED_PULL_SAMPLE_FRESH, SLED_PULL_SAMPLE_TIRED,
+  sledPushTrack, SLED_PUSH_SAMPLE_FRESH, SLED_PUSH_SAMPLE_TIRED,
 } from './synthetic.js';
 
 const pct = (x) => `${Math.round(x * 100)}%`;
@@ -224,11 +226,64 @@ export const STATIONS = {
       return lines;
     },
   },
+  sledPush: {
+    key: 'sledPush', name: 'Sled push', italic: 'push', number: 2, color: 'coral', fps: 24, unit: 'stride',
+    blurb: 'Measures your shin angle, trunk angle, arm position, steps and stops, and shows what changes as you tire.',
+    howTo: [
+      'Stand the phone still, side-on to the lane and five to six metres back, turned sideways (landscape).',
+      'Push past it, so at least six steps are in shot. Do not have someone walk alongside you.',
+      'Film a length at race load, ideally late in a session. Nobody else in the shot.',
+    ],
+    promise: 'You get your angles, your arm position, step rate, step length and every stop, to compare with your next clip.',
+    footnote: 'Nobody has published a best shin or trunk angle for the sled push, so nothing here is marked right or wrong: the app measures you and compares you with yourself. Speed and step length assume a 40 cm shin, so use them to compare your own clips, not as exact figures. Treat cues as a starting point, and stop if anything hurts.',
+    analyse: analyseSledPush, coach: coachSledPush, loop: sledPushLoop,
+    samples: () => [sledPushTrack(SLED_PUSH_SAMPLE_FRESH), sledPushTrack(SLED_PUSH_SAMPLE_TIRED)],
+    legend: [['good', 'Like your start'], ['close', 'More upright than your start']],
+    items: (a) => a.strides.map((s) => ({
+      id: s.id, t: s.t, verdict: s.verdict, dot: s.afterBreak, lead: 0.2,
+      name: `Stride ${s.id + 1}`,
+      detail: [s.hasStop ? 'Stopped here' : '', s.verdict === 'close' ? `Trunk at ${Math.round(s.trunk)}°` : ''].filter(Boolean).join(', '),
+    })),
+    dotLabel: (a) => (a.stops.length ? 'After a stop' : null),
+    subline: (a) => `${a.position ? `${PUSH_POSITIONS[a.position]} · ` : ''}${Math.round(a.stepRate)} steps a minute`,
+    stats: (a) => [
+      [`${Math.round(a.shin)}°`, 'shin as your foot lands'],
+      [`${Math.round(a.trunk)}°`, 'trunk up from the floor'],
+      [a.position ? PUSH_POSITIONS[a.position].split(' ')[0] : '?', a.position === 'contact' ? 'contact position' : a.position ? 'arms' : 'arm position not seen'],
+      [`${a.speed.toFixed(1)} m/s`, 'roughly, while moving'],
+      [`${Math.round(a.stepLen)} cm`, 'a step, roughly'],
+      [a.stops.length ? `${a.stops.length} · ${a.stopTotal.toFixed(0)} s` : '0', a.stops.length === 1 ? 'stop' : 'stops'],
+    ],
+    chart: (a) => ({
+      title: 'Trunk angle, stride by stride',
+      bars: a.strides.map((s) => ({ v: Math.round(s.trunk - a.strides[0].trunk), verdict: s.verdict })),
+      line: 0,
+      caption: 'Degrees more upright (above the line) or lower (below it) than your first stride in shot.',
+    }),
+    trend: (a) => ({ v: a.speed, text: `${a.speed.toFixed(1)} m/s`, better: 'up' }),
+    trendTitle: 'Speed while moving',
+    trendNote: 'Only compare clips filmed at the same load.',
+    trendChange: (d) => `${d < 0 ? '' : '+'}${d.toFixed(1)} m/s since your first clip`,
+    fatigueNames: { rise: 'Your position', short: 'Step length', pace: 'Step rate' },
+    compare: (a) => [
+      ['Speed', `${a.speed.toFixed(1)} m/s`, a.speed],
+      ['Stopped', `${a.stopTotal.toFixed(0)} s`, -a.stopTotal],
+      ['Steps a minute', `${Math.round(a.stepRate)}`, null],
+      ['Step length', `${Math.round(a.stepLen)} cm`, null],
+      ['Trunk angle', `${Math.round(a.trunk)}°`, null],
+      ['Shin angle', `${Math.round(a.shin)}°`, null],
+    ],
+    summary: (a) => {
+      const lines = [`Shin ${Math.round(a.shin)} degrees as the foot lands, trunk ${Math.round(a.trunk)} degrees up from the floor${a.position ? `, ${PUSH_POSITIONS[a.position].toLowerCase()}` : ''}.`,
+        `About ${a.speed.toFixed(1)} m/s, ${Math.round(a.stepRate)} steps a minute, ${Math.round(a.stepLen)} cm a step.`];
+      if (a.stops.length) lines.push(`Stops: ${a.stops.length}, ${a.stopTotal.toFixed(1)} s in total.`);
+      return lines;
+    },
+  },
 };
 
 export const COMING = [
-  { number: 2, name: 'Sled push', measures: 'Body angle, step length, stops', phase: 'Next' },
-  { number: 4, name: 'Burpee broad jumps', measures: 'Time on the floor against time in the air', phase: 'Later' },
+  { number: 4, name: 'Burpee broad jumps', measures: 'Time on the floor against time in the air', phase: 'Next' },
   { number: 6, name: 'Farmers carry', measures: 'Posture, stride rate, put-downs', phase: 'Later' },
   { number: 7, name: 'Sandbag lunges', measures: 'Back-knee touch, upright torso, step length', phase: 'Later' },
 ];

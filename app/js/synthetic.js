@@ -372,3 +372,84 @@ export const SLED_PULL_SAMPLE_FRESH = sledPullSet({ pulls: 24, cycle: 1.4, seed:
 const pullTired = {};
 for (let k = 11; k <= 28; k++) pullTired[k] = { swing: 0 };
 export const SLED_PULL_SAMPLE_TIRED = sledPullSet({ pulls: 28, cycle: 1.4, slowBy: 0.5, seed: 53, overrides: pullTired, restAfter: { 16: 5, 23: 7 } });
+
+// ---------- Sled push ----------
+
+export function sledPushSet(opts = {}) {
+  return {
+    fps: 15, stepRate: 90,      // steps a minute
+    stepLen: 1.4,               // shin lengths a step (1.4 = 56 cm)
+    trunk: 40, trunkEnd: null,  // trunk angle up from the floor, at the start and (if set) by the end
+    stepLenEnd: null,           // step length by the end, if it changes
+    arms: 'contact',            // 'straight' | 'bent' | 'contact'
+    stops: [],                  // [{ at: seconds of pushing done, seconds: how long stood still }]
+    still: false,               // true = never moves across the shot
+    noise: 0.001, seed: 23, facingRight: true, aspect: 16 / 9, ...opts,
+  };
+}
+
+export function sledPushTrack(s) {
+  const rand = noiseSource(s.seed, s.noise);
+  const u = 0.1;                                   // shin length: a camera stood well back
+  const f = s.facingRight ? 1 : -1;
+  const width = s.aspect + 0.3;                    // starts and ends just out of shot
+  const ground = 0.15, hipH = 0.17;
+  const armReach = { straight: 0.1325, bent: 0.1, contact: 0.055 }[s.arms];
+  const frames = [];
+  let dist = 0, phase = 0, moved = 0;              // distance covered, stride phase, seconds of pushing done
+  const stops = s.stops.map((x) => ({ ...x, left: x.seconds }));
+  for (let i = 0; i < 4000; i++) {
+    const time = i / s.fps;
+    const prog = Math.min(1, dist / width);
+    const stepLen = s.stepLenEnd === null ? s.stepLen : s.stepLen + (s.stepLenEnd - s.stepLen) * prog;
+    const trunk = (s.trunkEnd === null ? s.trunk : s.trunk + (s.trunkEnd - s.trunk) * prog) * RAD;
+    const a = 0.6 * stepLen * u;                   // how far the foot gets in front of and behind the hip
+    const foot = (ph) => (ph < 0.6
+      ? [a * (1 - 2 * ph / 0.6), 0]
+      : [a * (-1 + 2 * (ph - 0.6) / 0.4), 0.03 * Math.sin(Math.PI * (ph - 0.6) / 0.4)]);
+    const hipX = (s.still ? s.aspect / 2 : (f > 0 ? -0.15 + dist : s.aspect + 0.15 - dist));
+    const hip = [hipX, ground + hipH];
+    const leg = (ph) => {
+      const [rx, lift] = foot(ph);
+      const an = [hip[0] + f * rx, ground + lift];
+      const dx = an[0] - hip[0], dy = an[1] - hip[1];
+      const d = Math.min(Math.hypot(dx, dy), 2 * u - 1e-6);
+      const h = Math.sqrt(Math.max(0, u * u - (d / 2) * (d / 2)));
+      let px = dy / d, py = -dx / d;
+      if (px * f < 0) { px = -px; py = -py; }
+      return { an, kn: [hip[0] + dx / 2 + px * h, hip[1] + dy / 2 + py * h] };
+    };
+    const near = leg(phase), far = leg((phase + 0.5) % 1);
+    const sh = [hip[0] + f * 0.125 * Math.cos(trunk), hip[1] + 0.125 * Math.sin(trunk)];
+    const wr = [sh[0] + f * armReach * Math.cos(10 * RAD), sh[1] - armReach * Math.sin(10 * RAD)];
+    const drop = Math.sqrt(Math.max(0, 0.0675 * 0.0675 - (armReach / 2) * (armReach / 2)));
+    const el = [(sh[0] + wr[0]) / 2, (sh[1] + wr[1]) / 2 - drop];
+    const nose = [sh[0] + f * 0.035, sh[1] + 0.02];
+
+    const fr = emptyFrame(time);
+    const inShot = (p) => p[0] >= 0 && p[0] <= s.aspect;
+    const nearIsLeft = !s.facingRight;
+    const set = (name, p, farP) => {
+      const ids = { an: [J.lAn, J.rAn], kn: [J.lKn, J.rKn], hip: [J.lHip, J.rHip], sh: [J.lSh, J.rSh], el: [J.lEl, J.rEl], wr: [J.lWr, J.rWr] }[name];
+      const A = nearIsLeft ? ids[0] : ids[1], B = nearIsLeft ? ids[1] : ids[0];
+      if (inShot(p)) fr.p[A] = [p[0] + rand(), p[1] + rand(), 0.9];
+      if (inShot(farP)) fr.p[B] = [farP[0] + rand(), farP[1] + rand(), 0.1];     // far side: seen, but never preferred
+    };
+    set('an', near.an, far.an); set('kn', near.kn, far.kn);
+    set('hip', hip, hip); set('sh', sh, sh); set('el', el, el); set('wr', wr, wr);
+    if (inShot(nose)) fr.p[J.nose] = [nose[0] + rand(), nose[1] + rand(), 0.9];
+    frames.push(fr);
+
+    if (s.still) { if (time > 8) break; phase = (phase + s.stepRate / 120 / s.fps) % 1; continue; }
+    if (dist >= width) break;
+    const stop = stops.find((x) => moved >= x.at && x.left > 0);
+    if (stop) { stop.left -= 1 / s.fps; continue; }
+    moved += 1 / s.fps;
+    phase = (phase + s.stepRate / 120 / s.fps) % 1;
+    dist += stepLen * u * s.stepRate / 60 / s.fps;
+  }
+  return { aspect: s.aspect, frames };
+}
+
+export const SLED_PUSH_SAMPLE_FRESH = sledPushSet({ seed: 61, stepRate: 96, stepLen: 1.5, trunk: 38 });
+export const SLED_PUSH_SAMPLE_TIRED = sledPushSet({ seed: 63, stepRate: 84, stepLen: 1.35, stepLenEnd: 1.0, trunk: 40, trunkEnd: 58, stops: [{ at: 6.5, seconds: 2.5 }] });
