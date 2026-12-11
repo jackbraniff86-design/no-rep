@@ -13,7 +13,7 @@ import { makeGradedVideo, saveVideo, recordFormat } from './export.js';
 import * as store from './store.js';
 import { trackVideo } from './tracker.js';
 import { drawFrame, drawGhost, barChart, lineChart, COLORS } from './draw.js';
-import { LINKS, PRICES, hasPass, passUntil, claimFromUrl, mayFilm } from './pay.js';
+import { LINKS, PRICES, hasPass, passUntil, passEmail, claimFromUrl, askRestore, takeNote, mayFilm } from './pay.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -113,7 +113,7 @@ async function home() {
     ${tiles}
     <p class="kicker section">Coming next</p>
     ${coming}
-    <p class="small dim">${hasPass() ? `Race Pass active until ${day(passUntil())}.` : 'Your first clip on each station is free. <a href="#/pay" style="text-decoration:underline">Race Pass</a> for unlimited clips.'}</p>
+    <p class="small dim">${hasPass() ? `Race Pass active until ${day(passUntil())}.` : 'Your first clip on each station is free. <a href="#/pay" style="text-decoration:underline">Race Pass</a> for unlimited clips. Already bought one? <a href="#/pay" style="text-decoration:underline">Restore it</a>.'}</p>
     <p class="small dim">Your video is analysed on this phone and never uploaded. To keep this on your home screen, use Share, then Add to Home Screen.</p>
     <p class="small dim">Not affiliated with or endorsed by HYROX. <a href="../" style="text-decoration:underline">About No Rep</a></p>`;
 }
@@ -259,8 +259,10 @@ function heightTile() {
 
 function pay(stationKey) {
   const st = STATIONS[stationKey];
+  const problem = takeNote();
   app.innerHTML = `
     <a class="back" href="${st ? `#/s/${st.key}` : '#/'}" aria-label="Back">‹</a>
+    ${problem ? `<div class="tile mustard"><span class="kicker">That didn't work</span><p class="strong">${esc(problem)}</p></div>` : ''}
     <p class="kicker">Keep going</p>
     <h1>Stop leaking <em>time.</em></h1>
     <p class="lead">Every station you lose energy on costs you time on the next run. Find the leak, fix it, and prove it clip against clip.</p>
@@ -269,7 +271,7 @@ function pay(stationKey) {
       <div class="row left"><span class="huge">${PRICES.race}</span></div>
       <p class="strong">Unlimited clips on every station for a full race build. Your energy leaks, the one fix that saves you the most time, and your progress clip against clip.</p>
       <a class="btn" style="background:#111;color:#fff" href="${LINKS.race}">Get the Race Pass</a>
-      <p class="small">No subscription, nothing renews. Buy it on the phone you film with: the pass is kept on this phone and browser.</p>
+      <p class="small">No subscription, nothing renews. Buy it on the phone you film with. We email you a link to use it on another phone too.</p>
     </div>
     <div class="tile coral">
       <div class="row"><span class="kicker">Coach Review · one station</span></div>
@@ -278,7 +280,25 @@ function pay(stationKey) {
       <a class="btn" style="background:#111;color:#fff" href="${LINKS.review}">Book a Coach Review</a>
       <p class="small">Jack emails you within 24 hours of paying to collect your clip.</p>
     </div>
+    <form class="tile panel" id="restore" novalidate>
+      <span class="kicker">Already bought a Race Pass?</span>
+      <p class="strong">Put in the email you paid with and we'll send a link that switches it on here.</p>
+      <input type="email" name="email" autocomplete="email" placeholder="Your email" required class="field">
+      <button class="btn panel" type="submit" style="margin-top:10px">Restore my pass</button>
+      <p class="small dim" data-msg></p>
+    </form>
     <p class="small dim">Payments are taken by Stripe. Your first clip on each station stays free.</p>`;
+  const form = app.querySelector('#restore');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const msg = form.querySelector('[data-msg]'), btn = form.querySelector('button');
+    const email = form.email.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Enter the email you paid with.'; return; }
+    btn.disabled = true; btn.textContent = 'Sending…';
+    const r = await askRestore(email);
+    btn.disabled = false; btn.textContent = 'Restore my pass';
+    msg.textContent = r.ok ? 'If that email bought a Race Pass, a link is on its way. Open it on this phone.' : r.error;
+  };
 }
 
 function welcome() {
@@ -287,7 +307,8 @@ function welcome() {
     <h1>You're <em>in.</em></h1>
     <div class="tile mint"><span class="kicker">Active until</span>
       <div class="row left"><span class="huge">${day(passUntil(), false)}</span></div>
-      <p class="strong">Unlimited clips on every station on this phone. Film a set, fix one thing, then film it again.</p></div>
+      <p class="strong">Unlimited clips on every station. Film a set, fix one thing, then film it again.</p>
+      ${passEmail() ? `<p class="small">We've emailed ${esc(passEmail())} a link to use it on another phone or browser.</p>` : ''}</div>
     <a class="btn coral" href="#/">Pick a station</a>`;
 }
 
@@ -536,9 +557,8 @@ window.addEventListener('hashchange', () => {
   if (location.hash !== lastHash) { lastHash = location.hash; window.scrollTo(0, 0); }
   render();
 });
-claimFromUrl();
-lastHash = location.hash;
-render();
+// Back from paying, or from a restore link: check with the server before the first screen.
+claimFromUrl().finally(() => { lastHash = location.hash; render(); });
 
 // For testing from the console: analyse a video by address.
 window.noRep = { analyseUrl: (url, stationKey = 'wallBalls') => startJob(stationKey, url) };
