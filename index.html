@@ -13,124 +13,150 @@
   <link rel="apple-touch-icon" href="app/icons/icon-180.png">
   <link rel="stylesheet" href="app/style.css">
   <style>
-    #page { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 48px); display: flex; flex-direction: column; gap: 14px; }
-    h1 { font-size: 50px; margin-top: 6px; }
-    h2 { font-size: 32px; line-height: 1.05; font-weight: 900; letter-spacing: -0.02em; margin: 26px 0 2px; }
-    .sub { font-size: 18px; font-weight: 600; color: #d0d0d4; }
-    form { display: flex; flex-direction: column; gap: 10px; }
-    input[type=email] { width: 100%; font: inherit; font-size: 18px; font-weight: 700; color: #fff; background: #161616; border: 2px solid #2a2a2c; border-radius: 18px; padding: 17px 16px; }
-    input[type=email]::placeholder { color: #8a8a8e; font-weight: 600; }
-    input[type=email]:focus { outline: none; border-color: var(--coral); }
-    .tick { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; font-weight: 600; color: #d0d0d4; cursor: pointer; }
-    .tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--coral); flex: none; }
+    :root { --line: #222; --soft: #d6d6d6; --mute: #9a9a9a; --coral: #ff6b5e; }
+    body { background: #000; }
+    .k { font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: #bdbdbd; }
+    .serif, h1 em, h2 em { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-style: italic; letter-spacing: -0.02em; }
+    .hero { position: relative; min-height: 92vh; min-height: 92svh; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+    .hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+    .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,.25) 50%, #000 96%); }
+    .hero nav { position: absolute; top: calc(env(safe-area-inset-top) + 18px); left: 22px; right: 22px; z-index: 2; display: flex; justify-content: space-between; align-items: center; }
+    .logo { font-weight: 900; letter-spacing: 0.2em; font-size: 13px; color: #fff; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 0 22px; position: relative; z-index: 1; width: 100%; }
+    .hero .wrap { padding-bottom: 26px; }
+    h1 { font-size: 52px; line-height: 0.94; font-weight: 900; letter-spacing: -0.035em; margin: 12px 0 14px; }
+    h2 { font-size: 34px; line-height: 1; font-weight: 900; letter-spacing: -0.03em; margin: 10px 0 18px; }
+    .lede { font-size: 17px; line-height: 1.45; color: var(--soft); max-width: 32ch; }
+    section { padding-top: 52px; }
+    .cta { display: block; width: 100%; text-align: center; background: #fff; color: #000; font: inherit; font-weight: 800; font-size: 16px; padding: 17px; border-radius: 999px; border: 0; text-decoration: none; cursor: pointer; }
+    .price { font-size: 13px; color: var(--mute); margin-top: 10px; text-align: center; }
+    form { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+    input[type=email] { width: 100%; font: inherit; font-size: 17px; font-weight: 600; color: #fff; background: rgba(20,20,20,.75); border: 1px solid #3a3a3c; border-radius: 999px; padding: 16px 20px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+    input[type=email]::placeholder { color: #8a8a8e; }
+    input[type=email]:focus { outline: none; border-color: #fff; }
+    .tick { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--soft); cursor: pointer; }
+    .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--coral); flex: none; }
     .err { color: var(--coral); font-weight: 800; font-size: 14px; }
-    .demo { position: relative; border-radius: 24px; overflow: hidden; background: #0d0d0d; border: 1px solid #222; aspect-ratio: 16 / 9; }
-    .demo video, .demo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .demo .tag { position: absolute; left: 12px; top: 12px; background: #fff; color: #111; font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 99px; }
-    .result { margin-top: -4px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .grid .tile { min-height: 132px; justify-content: space-between; }
-    .grid .name { font-size: 26px; font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
-    .later { display: flex; flex-wrap: wrap; gap: 8px; }
-    .foot { margin-top: 20px; }
-    button.btn { border: 0; }
+    form .small { font-size: 12px; color: var(--mute); line-height: 1.45; }
+    form a, .fine a { color: inherit; text-decoration: underline; }
+    .row { display: flex; gap: 16px; padding: 16px 0; border-top: 1px solid var(--line); align-items: baseline; }
+    .row b.n { font-size: 12px; color: var(--coral); letter-spacing: 0.1em; min-width: 22px; font-weight: 800; }
+    .row span { font-size: 16px; line-height: 1.45; color: #ddd; }
+    .row span b { color: #fff; }
+    .demo { position: relative; border-radius: 4px; overflow: hidden; background: #0d0d0d; aspect-ratio: 16 / 9; }
+    .demo video { position: absolute; inset: 0; width: 100%; height: 100%; filter: grayscale(1) contrast(1.1); }
+    .demo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .verdict { display: flex; gap: 16px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--line); }
+    .verdict .score { font-size: 54px; font-weight: 900; letter-spacing: -0.04em; color: var(--coral); line-height: 1; }
+    .verdict b { font-size: 18px; display: block; margin-top: 4px; }
+    .fixline { padding: 14px 0 0; font-size: 16px; color: var(--soft); }
+    .fixline b { color: #fff; }
+    .card { position: relative; display: block; height: 220px; border-radius: 4px; overflow: hidden; margin-bottom: 10px; background: #111; }
+    .card img { width: 100%; height: 100%; object-fit: cover; }
+    .card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.75)); }
+    .card .t { position: absolute; left: 16px; bottom: 14px; right: 16px; z-index: 1; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+    .card .name { font-size: 28px; font-weight: 900; letter-spacing: -0.02em; display: block; }
+    .card .s { font-size: 12px; color: #ccc; text-align: right; max-width: 16ch; line-height: 1.35; }
+    .later { color: var(--mute); font-size: 14px; padding-top: 6px; }
+    .plan { border-top: 1px solid var(--line); padding: 18px 0; display: flex; justify-content: space-between; gap: 16px; }
+    .plan .p { font-size: 30px; font-weight: 900; letter-spacing: -0.02em; white-space: nowrap; }
+    .plan small { display: block; color: var(--mute); font-size: 14px; line-height: 1.45; margin-top: 4px; max-width: 30ch; }
+    .accent { color: var(--coral); }
+    .note { color: var(--mute); font-size: 14px; line-height: 1.5; padding-top: 14px; border-top: 1px solid var(--line); }
+    .fine { color: #6d6d70; font-size: 12px; line-height: 1.5; padding: 40px 0 calc(env(safe-area-inset-bottom) + 40px); }
   </style>
 </head>
 <body>
-  <main id="page">
-    <p class="kicker">No Rep</p>
-    <h1>Film a set.<br>Fix <em>one</em> thing.</h1>
-    <p class="sub">You're not losing your race on the runs. You're losing it on the stations: energy leaking out of every stroke, pull and rep, so the next kilometre starts slower. Film a set side-on and see exactly where it goes, and the one fix that saves you the most time.</p>
-
-    <div data-signup></div>
-
-    <div class="demo">
-      <video src="app/demo/rowing-side.mp4" muted loop playsinline autoplay preload="auto" aria-label="A man rowing, filmed side-on, with his tracked joints drawn over the video"></video>
-      <canvas></canvas>
-      <span class="tag">Tracked on the phone</span>
+  <header class="hero">
+    <img src="app/img/hero.jpg" alt="An athlete driving a weighted sled across a gym floor" fetchpriority="high">
+    <nav><span class="logo">NO REP</span><span class="k">Station analysis</span></nav>
+    <div class="wrap">
+      <p class="k">Film a set · fix one thing</p>
+      <h1>Stop leaking time on the <em>stations.</em></h1>
+      <p class="lede">You're not losing your race on the runs. You're losing it on the stations: energy leaking out of every stroke, pull and rep. Film a set and get the one fix that saves you the most time.</p>
+      <div data-signup></div>
+      <p class="price">First clip on each station free · Race Pass £24.99 for 12 weeks</p>
     </div>
-    <div class="tile mustard result">
-      <div class="row left">
-        <span class="huge" id="demo-score">54</span>
-        <span><span class="kicker">What the app said about this clip</span><br><b id="demo-line">3 strokes, 3 leaking energy</b></span>
+  </header>
+
+  <main class="wrap">
+    <section>
+      <p class="k">A real clip</p>
+      <h2>Tracked on the <em>phone.</em></h2>
+      <div class="demo">
+        <video src="app/demo/rowing-side.mp4" muted loop playsinline autoplay preload="auto" aria-label="A man rowing, filmed side-on, with his tracked joints drawn over the video"></video>
+        <canvas></canvas>
       </div>
-      <p class="lead">Fix: <span id="demo-fix">Hands away before the knees come up</span></p>
-    </div>
+      <div class="verdict"><span class="score" id="demo-score">54</span>
+        <span><span class="k">What the app said</span><b id="demo-line">3 strokes, 3 leaking energy</b></span></div>
+      <p class="fixline">The one fix: <b id="demo-fix">Hands away before the knees come up</b></p>
+    </section>
 
-    <h2>How it <em>works</em></h2>
-    <div class="tile panel">
-      <div class="step"><b>1</b><span>Film a set side-on, with your whole body in frame. Ten reps or strokes is enough.</span></div>
-      <div class="step"><b>2</b><span>The app follows your joints and finds every stroke, pull or rep where energy leaks out.</span></div>
-      <div class="step"><b>3</b><span>You get an efficiency score, every leak with its timestamp, and one fix with a cue and a drill. Save the clip with it all drawn on, ready to post.</span></div>
-      <div class="step"><b>4</b><span>Film again next week and lay the two clips over each other to see what changed.</span></div>
-    </div>
+    <section>
+      <p class="k">How it works</p>
+      <h2>Four steps, <em>one</em> fix.</h2>
+      <div class="row"><b class="n">01</b><span>Film a set side-on, with your whole body in frame. Ten reps or strokes is enough.</span></div>
+      <div class="row"><b class="n">02</b><span>The app follows your joints and finds every stroke, pull or rep where energy leaks out.</span></div>
+      <div class="row"><b class="n">03</b><span>You get an efficiency score, every leak with its timestamp, and one fix with a cue and a drill. Save the clip with it all drawn on, ready to post.</span></div>
+      <div class="row"><b class="n">04</b><span>Film again next week and lay the two clips over each other to see what changed.</span></div>
+    </section>
 
-    <h2>Film it <em>right</em></h2>
-    <div class="tile lilac">
-      <div class="step"><b>1</b><span><b>Side-on.</b> Stand the phone at about hip height, three or four metres away, at right angles to the machine or sled.</span></div>
-      <div class="step"><b>2</b><span><b>Phone still.</b> Prop it on a bag or a bottle. A hand-held phone moves, and the tracking reads that as you moving.</span></div>
-      <div class="step"><b>3</b><span><b>Whole body in frame</b> from the first stroke to the last, feet included.</span></div>
-      <div class="step"><b>4</b><span><b>Just you in shot.</b> People walking behind you can confuse the tracking.</span></div>
-      <div class="step"><b>5</b><span><b>Good light and fitted kit.</b> A baggy top hides where your hips and shoulders are.</span></div>
-      <div class="step"><b>6</b><span><b>Ten strokes or reps at race pace</b>, late in a session if you can. Leaks show up when you're tired.</span></div>
-    </div>
+    <section>
+      <p class="k">Five stations now</p>
+      <h2>Every station, <em>measured.</em></h2>
+      <div class="card"><img src="app/img/ski.jpg" alt="" loading="lazy"><div class="t"><span><span class="k">Station 01</span><span class="name">SkiErg</span></span><span class="s">Energy leaks in the pull</span></div></div>
+      <div class="card"><img src="app/img/sledpush.jpg" alt="" loading="lazy"><div class="t"><span><span class="k">Station 02</span><span class="name">Sled push</span></span><span class="s">Speed, angles and the style test</span></div></div>
+      <div class="card"><img src="app/img/sledpull.jpg" alt="" loading="lazy"><div class="t"><span><span class="k">Station 03</span><span class="name">Sled pull</span></span><span class="s">Hips before arms, and your pauses</span></div></div>
+      <div class="card"><img src="app/img/rowing.jpg" alt="" loading="lazy"><div class="t"><span><span class="k">Station 05</span><span class="name">Rowing</span></span><span class="s">Leaks and stroke length</span></div></div>
+      <div class="card"><img src="app/img/wallballs.jpg" alt="" loading="lazy"><div class="t"><span><span class="k">Station 08</span><span class="name">Wall balls</span></span><span class="s">Squat depth and no-reps</span></div></div>
+      <p class="later">Next: burpee broad jumps, then farmers carry and sandbag lunges.</p>
+    </section>
 
-    <h2>How it's <em>measured</em></h2>
-    <div class="tile panel">
-      <div class="step"><b>1</b><span><b>Tracking.</b> Google's MediaPipe pose model finds your joints in every frame, 20 to 24 times a second, in your phone's browser. No-one sees the video but you.</span></div>
-      <div class="step"><b>2</b><span><b>Strokes and reps</b> are found from how your joints move, so timings are accurate to about one tracked frame (around a twentieth of a second).</span></div>
-      <div class="step"><b>3</b><span><b>Angles</b> are most accurate from a true side view. Film at an angle and they come out smaller than they are.</span></div>
-      <div class="step"><b>4</b><span><b>Distances</b>, like stroke length, use your height. Treat them as close, not exact, and use them to compare your own clips.</span></div>
-      <div class="step"><b>5</b><span><b>Leaks</b> are judged against rules from coaching guidance and published research (Concept2 and British Rowing for the ergs). On the ergs and the sled pull, a leak has to show up on at least a quarter of your strokes before it becomes your one fix. Wall balls are judged rep by rep against parallel; the sled push compares you with your own start.</span></div>
-      <p class="small dim">It can't see the monitor, the weight on the sled or your heart rate, so it judges how you move, not your split. The cues are a starting point. Stop if anything hurts.</p>
-    </div>
+    <section>
+      <p class="k">Before you film</p>
+      <h2>Film it <em>right.</em></h2>
+      <div class="row"><b class="n">01</b><span><b>Side-on.</b> Stand the phone at about hip height, three or four metres away, at right angles to the machine or sled.</span></div>
+      <div class="row"><b class="n">02</b><span><b>Phone still.</b> Prop it on a bag or a bottle. A hand-held phone moves, and the tracking reads that as you moving.</span></div>
+      <div class="row"><b class="n">03</b><span><b>Whole body in frame</b> from the first stroke to the last, feet included.</span></div>
+      <div class="row"><b class="n">04</b><span><b>Just you in shot.</b> People walking behind you can confuse the tracking.</span></div>
+      <div class="row"><b class="n">05</b><span><b>Good light and fitted kit.</b> A baggy top hides where your hips and shoulders are.</span></div>
+      <div class="row"><b class="n">06</b><span><b>Ten strokes or reps at race pace</b>, late in a session if you can. Leaks show up when you're tired.</span></div>
+    </section>
 
-    <h2>Five stations <em>now</em></h2>
-    <div class="grid">
-      <div class="tile lilac"><span class="kicker">Station 01</span><span class="name">SkiErg</span><span class="small strong">Energy leaks in the pull</span></div>
-      <div class="tile coral"><span class="kicker">Station 02</span><span class="name">Sled push</span><span class="small strong">Shin and trunk angles, steps, stops</span></div>
-      <div class="tile mustard"><span class="kicker">Station 03</span><span class="name">Sled pull</span><span class="small strong">Hips before arms, and your pauses</span></div>
-      <div class="tile mint"><span class="kicker">Station 05</span><span class="name">Rowing</span><span class="small strong">Leaks and stroke length</span></div>
-      <div class="tile panel"><span class="kicker">Station 08</span><span class="name">Wall balls</span><span class="small strong">Squat depth and no-reps</span></div>
-    </div>
-    <div class="later">
-      <span class="pill">Burpee broad jumps next</span><span class="pill">Farmers carry</span><span class="pill">Sandbag lunges</span>
-    </div>
+    <section>
+      <p class="k">The honest bit</p>
+      <h2>How it's <em>measured.</em></h2>
+      <div class="row"><b class="n">01</b><span><b>Tracking.</b> Google's MediaPipe pose model finds your joints in every frame, 20 to 24 times a second, in your phone's browser. No-one sees the video but you.</span></div>
+      <div class="row"><b class="n">02</b><span><b>Strokes and reps</b> are found from how your joints move, so timings are accurate to about one tracked frame (around a twentieth of a second).</span></div>
+      <div class="row"><b class="n">03</b><span><b>Angles</b> are most accurate from a true side view. Film at an angle and they come out smaller than they are.</span></div>
+      <div class="row"><b class="n">04</b><span><b>Distances</b>, like stroke length, use your height. Treat them as close, not exact, and use them to compare your own clips.</span></div>
+      <div class="row"><b class="n">05</b><span><b>Leaks</b> are judged against rules from coaching guidance and published research (Concept2 and British Rowing for the ergs). On the ergs and the sled pull, a leak has to show up on at least a quarter of your strokes before it becomes your one fix. Wall balls are judged rep by rep against parallel; the sled push compares you with your own start.</span></div>
+      <p class="note">It can't see the monitor, the weight on the sled or your heart rate, so it judges how you move, not your split. Nothing is uploaded: the tracking runs in your phone's browser, and you add it to your home screen like an app. The cues are a starting point. Stop if anything hurts.</p>
+    </section>
 
-    <h2>Your video stays on <em>your</em> phone</h2>
-    <div class="tile panel">
-      <p class="strong">The tracking runs in your phone's browser. Nothing is uploaded, and there is nothing to install: add it to your home screen and it opens like an app.</p>
-      <p class="small dim">The cues are a starting point from a first version, so check them against how the movement feels, and stop if anything hurts.</p>
-    </div>
+    <section>
+      <p class="k">What it costs</p>
+      <h2>One payment. <em>Nothing</em> renews.</h2>
+      <div class="plan"><div><b>Try it</b><small>Your first clip on every station, with the score and the one fix.</small></div><span class="p">£0</span></div>
+      <div class="plan"><div><b>Race Pass <span class="accent">· 12 weeks</span></b><small>Unlimited clips on every station for a full race build, the style test, and your progress clip against clip.</small></div><span class="p">£24.99</span></div>
+      <div class="plan"><div><b>Coach Review</b><small>Jack Braniff watches your clip and the numbers and sends you a short video on where you're leaking time and what to fix first.</small></div><span class="p">£39</span></div>
+      <p class="note">You buy inside the web app. 14-day money-back promise on the Race Pass: <a href="legal.html#refunds" style="color:inherit">refunds</a>.</p>
+    </section>
 
-    <h2>What it <em>costs</em></h2>
-    <div class="tile panel">
-      <div class="row"><span class="kicker">Try it</span><span class="kicker">£0</span></div>
-      <p class="strong">Your first clip on every station, with the score and the one fix.</p>
-    </div>
-    <div class="tile mustard">
-      <div class="row"><span class="kicker">Race Pass · 12 weeks</span><span class="kicker">One payment</span></div>
-      <div class="row left"><span class="huge">£24.99</span></div>
-      <p class="strong">Unlimited clips on every station for a full race build, and your progress clip against clip. Nothing renews.</p>
-    </div>
-    <div class="tile coral">
-      <div class="row"><span class="kicker">Coach Review · one station</span></div>
-      <div class="row left"><span class="huge">£39</span></div>
-      <p class="strong">Jack Braniff watches your clip and the numbers and sends you a short video on where you're leaking time and what to fix first.</p>
-    </div>
-    <p class="small dim">You buy the Race Pass or a Coach Review inside the web app, after your first clip. 14-day money-back promise on the Race Pass: <a href="legal.html#refunds" style="text-decoration:underline">refunds</a>.</p>
+    <section>
+      <p class="k">Your next session</p>
+      <h2>Find the <em>leak.</em></h2>
+      <div data-signup></div>
+    </section>
 
-    <h2>Try it on your next <em>session</em></h2>
-    <div data-signup></div>
-
-    <p class="small dim foot">No Rep is built by Box Nutrition &amp; Performance. It is not affiliated with or endorsed by HYROX. Demo video from Pexels. <a href="legal.html" style="text-decoration:underline">Terms, privacy and refunds</a>.</p>
+    <p class="fine">No Rep is built by Box Nutrition &amp; Performance. It is not affiliated with or endorsed by HYROX. Photos and demo video from Pexels. <a href="legal.html">Terms, privacy and refunds</a>.</p>
   </main>
 
   <template id="signup">
     <form novalidate>
       <input type="email" name="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email" required>
       <p class="err" hidden>Enter a valid email address.</p>
-      <button class="btn coral" type="submit">Get the web app</button>
+      <button class="cta" type="submit">Get the web app</button>
       <label class="tick"><input type="checkbox" name="marketing"><span>Send me training tips and news about No Rep. Unsubscribe any time.</span></label>
       <p class="small dim">Opens straight away in your browser. Your first clip on each station costs nothing. We'll email you the link and how to film; see our <a href="legal.html#privacy" style="text-decoration:underline">privacy notice</a>.</p>
     </form>
@@ -150,7 +176,7 @@
     const known = (() => { try { return localStorage.getItem(KEY); } catch (e) { return null; } })();
     for (const slot of document.querySelectorAll('[data-signup]')) {
       if (known) {
-        slot.innerHTML = `<a class="btn coral" href="${APP}">Open the web app</a>`;
+        slot.innerHTML = `<a class="cta" href="${APP}">Open the web app</a>`;
         continue;
       }
       slot.append(document.getElementById('signup').content.cloneNode(true));
@@ -186,7 +212,7 @@
       document.getElementById('demo-line').textContent = demo.line;
       document.getElementById('demo-fix').textContent = demo.fix;
       const tick = () => {
-        drawFrame(canvas, demo.track, frameAt(demo.track, video.currentTime), { color: COLORS.mustard, kneeLine: false, side: demo.side });
+        drawFrame(canvas, demo.track, frameAt(demo.track, video.currentTime), { color: COLORS.coral, kneeLine: false, side: demo.side });
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);

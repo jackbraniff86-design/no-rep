@@ -90,11 +90,14 @@ async function addSamples(stationKey) {
 
 // ---------- Home ----------
 
+// Black and white stock photos (Pexels licence), one per station, saved in app/img.
+const PHOTO = { ski: 'ski', sledPush: 'sledpush', sledPull: 'sledpull', rowing: 'rowing', wallBalls: 'wallballs' };
+
 async function home() {
   const clips = await store.allClips();
   const tiles = Object.values(STATIONS).sort((a, b) => a.number - b.number).map((st) => {
     const last = clips.filter((c) => c.station === st.key).pop();
-    return `<a class="tile ${st.color} big" href="#/s/${st.key}">
+    return `<a class="tile photo big" href="#/s/${st.key}" style="--img:url(img/${PHOTO[st.key]}.jpg)">
       <div class="row"><span class="kicker">Station ${two(st.number)} · Side-on</span><span class="arrow">↗</span></div>
       <div class="tile-title">${st.name}</div>
       ${last ? `<div class="row left"><span class="huge">${last.coaching.score}</span>
@@ -111,9 +114,10 @@ async function home() {
     <p class="kicker top">No Rep</p>
     <h1>Film a set.<br>Fix <em>one</em> thing.</h1>
     ${tiles}
+    ${hasPass() ? '' : `<a class="tile panel row" href="#/pay"><span><span class="kicker">Race Pass · 12 weeks</span><br><b>Unlimited clips on every station. One payment, nothing renews.</b></span><span class="stat">£24.99</span></a>`}
     <p class="kicker section">Coming next</p>
     ${coming}
-    <p class="small dim">${hasPass() ? `Race Pass active until ${day(passUntil())}.` : 'Your first clip on each station is free. <a href="#/pay" style="text-decoration:underline">Race Pass</a> for unlimited clips. Already bought one? <a href="#/pay" style="text-decoration:underline">Restore it</a>.'}</p>
+    <p class="small dim">${hasPass() ? `Race Pass active until ${day(passUntil())}.` : 'Your first clip on each station is free. Already bought a Race Pass? <a href="#/pay" style="text-decoration:underline">Restore it</a>.'}</p>
     <p class="small dim">Your video is analysed on this phone and never uploaded. To keep this on your home screen, use Share, then Add to Home Screen.</p>
     <p class="small dim">Not affiliated with or endorsed by HYROX. <a href="../" style="text-decoration:underline">About No Rep</a> · <a href="../legal.html" style="text-decoration:underline">Terms and privacy</a></p>`;
 }
@@ -178,14 +182,16 @@ async function station(key) {
     ? `<label class="btn panel ${busy ? 'off' : ''}"><input type="file" accept="video/*" data-act="pick" hidden ${busy ? 'disabled' : ''}>Choose a video</label>`
     : `<a class="btn panel" href="#/pay/${key}">Choose a video</a>`;
   app.innerHTML = `
-    <a class="back" href="#/" aria-label="Back">‹</a>
-    <p class="kicker">Station ${two(st.number)}</p>
-    <h1>${st.name === st.italic ? `<em>${st.name}</em>` : st.name.replace(st.italic, `<em>${st.italic}</em>`)}</h1>
+    <div class="banner" style="--img:url(img/${PHOTO[key]}.jpg)">
+      <a class="back" href="#/" aria-label="Back">‹</a>
+      <div><p class="kicker">Station ${two(st.number)}</p>
+      <h1>${st.name === st.italic ? `<em>${st.name}</em>` : st.name.replace(st.italic, `<em>${st.italic}</em>`)}</h1></div>
+    </div>
     ${jobTile(key)}
     ${heightTile()}
     ${filmBtn}
     ${open && !hasPass() ? '<p class="small dim">Your first clip on this station is free.</p>' : ''}
-    ${!open ? '<p class="small dim">You have used your free clip on this station. The Race Pass gives you unlimited clips on every station for 12 weeks.</p>' : ''}
+    ${!open ? '<p class="small dim">You have used your free clip on this station. The Race Pass gives you unlimited clips on every station for 12 weeks, for £24.99.</p>' : ''}
     <div class="two">
       ${chooseBtn}
       <button class="btn panel" data-act="samples">Try a sample set</button>
@@ -237,7 +243,7 @@ function styleTest(st, history) {
   const rows = Object.entries(st.styles).map(([k, label]) => {
     const r = by[k];
     const gap = r && best && k !== best ? Math.abs(Math.round((r.v / by[best].v - 1) * 100)) : 0;
-    return `<div class="row" style="padding:8px 0;border-top:1px solid rgba(0,0,0,0.15)">
+    return `<div class="row" style="padding:8px 0;border-top:1px solid #222">
       <b>${label}</b><span>${r ? `<b>${r.text}</b>${k === best && tried.length > 1 ? ' · fastest' : gap ? ` · ${gap}% ${better === 'up' ? 'slower' : 'longer'}` : ''}` : '<span style="opacity:0.6">Not filmed yet</span>'}</span></div>`;
   }).join('');
   const verdict = tried.length >= 2
@@ -270,14 +276,14 @@ function pay(stationKey) {
       <div class="row"><span class="kicker">Race Pass · 12 weeks</span><span class="kicker">One payment</span></div>
       <div class="row left"><span class="huge">${PRICES.race}</span></div>
       <p class="strong">Unlimited clips on every station for a full race build. Your energy leaks, the one fix that saves you the most time, and your progress clip against clip.</p>
-      <a class="btn" style="background:#111;color:#fff" href="${LINKS.race}">Get the Race Pass</a>
+      <a class="btn"  href="${LINKS.race}">Get the Race Pass</a>
       <p class="small">No subscription, nothing renews. Buy it on the phone you film with. We email you a link to use it on another phone too.</p>
     </div>
     <div class="tile coral">
       <div class="row"><span class="kicker">Coach Review · one station</span></div>
       <div class="row left"><span class="huge">${PRICES.review}</span></div>
       <p class="strong">Jack Braniff watches your clip and the app's numbers and sends you a short video: where you are leaking energy and time, and what to fix first.</p>
-      <a class="btn" style="background:#111;color:#fff" href="${LINKS.review}">Book a Coach Review</a>
+      <a class="btn"  href="${LINKS.review}">Book a Coach Review</a>
       <p class="small">Jack emails you within 24 hours of paying to collect your clip.</p>
     </div>
     <form class="tile panel" id="restore" novalidate>
@@ -360,7 +366,7 @@ async function result(id) {
       ${dotLabel ? `<span><i class="dot"></i>${dotLabel}</span>` : ''}</div>
     ${recordFormat() ? `<div class="tile coral" id="export"><span class="kicker">Post it</span>
       <p class="strong">Save this clip with your score, every ${st.unit} and the one fix drawn on it.</p>
-      <button class="btn" style="background:#111;color:#fff" data-act="export">Make my graded video</button>
+      <button class="btn"  data-act="export">Make my graded video</button>
       <p class="small">Made on this phone at normal speed, so it takes as long as your clip. Keep this screen open.</p></div>` : ''}
     ${flagged.length ? `<div class="tile panel list">${flagged.map((i) => `<button class="line" data-t="${i.t}" data-lead="${i.lead}">
         <b>${i.name}</b><span class="dim mono">${clock(i.t)}</span><span class="grow right">${esc(i.detail)}</span><span>▶</span></button>`).join('')}</div>` : ''}

@@ -125,7 +125,7 @@ export function barChart({ bars, line = 0 }) {
     <line x1="${padL}" x2="${W}" y1="${y(line).toFixed(1)}" y2="${y(line).toFixed(1)}" stroke="#fff" stroke-width="1.5"/>${ticks}${labels}</svg>`;
 }
 
-/** A line through one value per clip. points: [{ v, label }]. Drawn in black on a coloured tile. */
+/** A line through one value per clip. points: [{ v, label }]. Drawn in white on a dark panel. */
 export function lineChart(points) {
   const W = 320, H = 120, pad = 14, padB = 20;
   const vals = points.map((p) => p.v);
@@ -135,10 +135,10 @@ export function lineChart(points) {
   const x = (i) => (points.length === 1 ? W / 2 : pad + i * (W - 2 * pad) / (points.length - 1));
   const y = (v) => pad + (hi - v) / (hi - lo) * (H - pad - padB);
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  const dots = points.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="5" fill="#111"/>`).join('');
+  const dots = points.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="5" fill="#fff"/>`).join('');
   const first = points[0], last = points[points.length - 1];
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trend chart">
-    <path d="${path}" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}
-    <text x="${pad}" y="${H - 4}" font-size="11" font-weight="700" fill="#111">${first.label}</text>
-    <text x="${W - pad}" y="${H - 4}" text-anchor="end" font-size="11" font-weight="700" fill="#111">${last.label}</text></svg>`;
+    <path d="${path}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}
+    <text x="${pad}" y="${H - 4}" font-size="11" font-weight="700" fill="#9a9a9a">${first.label}</text>
+    <text x="${W - pad}" y="${H - 4}" text-anchor="end" font-size="11" font-weight="700" fill="#9a9a9a">${last.label}</text></svg>`;
 }
