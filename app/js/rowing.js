@@ -3,31 +3,42 @@
 // There is no rep standard on the rower, so nothing here is a "no-rep". The judge
 // checks each stroke for the order things happen in (legs, then body, then arms on
 // the drive; arms, body, then knees on the way back), the positions at the catch and
-// the finish, and the rhythm. It cannot see the monitor, so it knows nothing about pace.
+// the finish, and the rhythm. Every fault is a leak: energy that doesn't move the
+// flywheel, so time lost in the race. It cannot see the monitor, so it can't give a split,
+// but it measures stroke length, which is distance per stroke.
 
 import { Stats, nearSide, sideJoint, angle, fps as trackFps, cutLoop } from './pose.js';
 
 /** First-pass thresholds. They need checking against real clips scored by a coach. */
+const SHIN_CM = 40;   // assumed shin length, only to turn shin lengths into rough centimetres
+
 export const ROWING_RULES = {
   armsBefore: 0.6,     // arms bending before the legs are this far through the push = early arms
   bodyBefore: 0.3,     // back opening before the legs are this far through the push = early body
   bodyOverBy: 0.4,     // on the way back, the body must be this far over before the knees bend
   shinPast: 8,         // degrees the shin may pass vertical at the catch
-  laybackMax: 35,      // degrees of lean back at the finish before it counts as too much
+  laybackMax: 30,      // degrees of lean back at the finish: British Rowing says no further than about 11 o'clock
   laybackMin: 2,       // less than this and the body never opened
-  rushBelow: 1.1,      // recovery shorter than this many drives = rushing the slide
+  rushShare: 0.85,     // recovery shorter than this share of normal for the stroke rate = rushing the slide
   minTracked: 0.5,
 };
 
 const deg = (rad) => rad * 180 / Math.PI;
+
+/** A normal way-back-to-push ratio at a given stroke rate. Drive time barely changes with
+ *  rate, so faster rowing means a shorter way back: about 1.3 at 28 a minute and about 0.9
+ *  at 40 (junior national rowers, JSSM 2011). Straight line between, held at the ends. */
+export function normalRatio(rate) {
+  return Math.min(1.9, Math.max(0.8, 1.32 - 0.037 * (rate - 28)));
+}
 
 export function analyseRowing(track, rules = ROWING_RULES) {
   const frames = track.frames;
   const side = nearSide(track);
   const out = {
     station: 'rowing', tracked: 0, retake: null, strokes: [], side, facingRight: true,
-    rate: 0, ratio: 0, drive: 0, periodSD: 0, shares: {},
-    earlyRate: null, lateRate: null, earlyRatio: null, lateRatio: null,
+    rate: 0, ratio: 0, drive: 0, periodSD: 0, shares: {}, length: null,
+    earlyRate: null, lateRate: null, earlyRatio: null, lateRatio: null, earlyLength: null, lateLength: null,
   };
   const fail = (why) => { out.retake = why; return out; };
   if (frames.length < 30) return fail('That clip is too short to judge. Film at least ten strokes.');
@@ -169,9 +180,12 @@ export function analyseRowing(track, rules = ROWING_RULES) {
     if (shin[c0] > rules.shinPast) faults.push('over');
     if (layback > rules.laybackMax) faults.push('layback');
     if (layback < rules.laybackMin) faults.push('closed');
-    if (recovery / drive < rules.rushBelow) faults.push('rush');
+    const strokeRate = 60 / (drive + recovery);
+    if (recovery / drive < rules.rushShare * normalRatio(strokeRate)) faults.push('rush');
+    // Stroke length: how far the hands travel, catch to finish, in shin lengths.
+    const length = armsKnown ? handle[fin] - handle[c0] : null;
     out.strokes.push({
-      id: out.strokes.length, t: t[c0], tFinish: t[fin], drive, recovery, ratio: recovery / drive,
+      id: out.strokes.length, t: t[c0], tFinish: t[fin], drive, recovery, ratio: recovery / drive, strokeRate, length,
       armsAt, bodyAt, kneesEarly, kneesBody, kneesArms, shin: shin[c0], layback, faults,
       verdict: faults.length === 0 ? 'good' : faults.length === 1 ? 'close' : 'noRep',
     });
@@ -188,6 +202,7 @@ export function analyseRowing(track, rules = ROWING_RULES) {
   out.periodSD = Stats.sd(periods);
   out.ratio = Stats.median(S.map((s) => s.ratio));
   out.drive = Stats.median(S.map((s) => s.drive));
+  if (armsKnown) out.length = Stats.median(S.map((s) => s.length)) * SHIN_CM;
   for (const key of ['arms', 'body', 'knees', 'over', 'layback', 'closed', 'rush']) {
     out.shares[key] = S.filter((s) => s.faults.includes(key)).length / S.length;
   }
@@ -198,6 +213,10 @@ export function analyseRowing(track, rules = ROWING_RULES) {
     out.lateRate = 60 / Stats.mean(late.map((s) => s.drive + s.recovery));
     out.earlyRatio = Stats.mean(early.map((s) => s.ratio));
     out.lateRatio = Stats.mean(late.map((s) => s.ratio));
+    if (armsKnown) {
+      out.earlyLength = Stats.mean(early.map((s) => s.length)) * SHIN_CM;
+      out.lateLength = Stats.mean(late.map((s) => s.length)) * SHIN_CM;
+    }
   }
   return out;
 }
@@ -226,43 +245,43 @@ export function coachRowing(a) {
   const texts = {
     arms: () => ({
       title: 'Legs first, arms last',
-      why: `On ${count('arms')} of your ${n} strokes your arms started pulling when your legs were only about ${Math.round(avg('armsAt', 'arms') * 100)}% through the push. Your arms are doing work your legs should be doing, and they tire first.`,
+      why: `On ${count('arms')} of your ${n} strokes your arms started pulling when your legs were only about ${Math.round(avg('armsAt', 'arms') * 100)}% through the push. Your arms are doing work your legs should do. That burns energy in your smallest muscles for less distance, and they tire first.`,
       cue: 'Arms stay long like ropes until your legs are nearly flat.',
       drill: 'Next session: 10 strokes legs only, 10 with legs and body, 10 full strokes. Three rounds, easy pace.',
     }),
     body: () => ({
       title: 'Hold your body until the legs are down',
-      why: `On ${count('body')} of your ${n} strokes your back started to open almost as soon as you pushed. The legs are the strongest part of the stroke, so let them go first.`,
+      why: `On ${count('body')} of your ${n} strokes your back started to open almost as soon as you pushed. The legs are the strongest part of the stroke: opening early spends their power before it reaches the handle, so you work as hard for less distance.`,
       cue: 'Push the machine away with your feet. Shoulders stay in front of your hips until the legs are nearly flat.',
       drill: 'Next session: 3 lots of 15 legs-only strokes, body angle fixed, then row normally for a minute.',
     }),
     knees: () => ({
       title: 'Hands away before the knees come up',
-      why: `On ${count('knees')} of your ${n} strokes your knees started to bend before your arms were out and your body was over. That makes the handle climb over your knees and rushes the way back.`,
+      why: `On ${count('knees')} of your ${n} strokes your knees started to bend before your arms were out and your body was over. That makes the handle climb over your knees and shortens your next stroke, so you lose distance every stroke for the same effort.`,
       cue: 'Arms, body, then slide.',
       drill: 'Next session: 2 minutes of pause strokes. Stop for one second with arms straight and body over, then let the knees bend.',
     }),
     rush: () => ({
       title: 'Slow the slide',
-      why: `Your way back took ${a.ratio.toFixed(1)} times as long as your push. Aim for nearer twice as long: the way back is your rest, and rushing it costs you breath without moving the boat.`,
-      cue: 'Push fast, come back slow. Count "one" out, "two, three" back.',
+      why: `Your way back took ${a.ratio.toFixed(1)} times as long as your push. At ${Math.round(a.rate)} strokes a minute about ${normalRatio(a.rate).toFixed(1)} is normal. The way back is your rest: rushing it spends energy and breath without adding a metre.`,
+      cue: 'Push fast, come back slow.',
       drill: 'Next session: 3 lots of 2 minutes at 22 strokes a minute, pushing just as hard each stroke.',
     }),
     over: () => ({
       title: 'Stop at shins vertical',
-      why: `On ${count('over')} of your ${n} strokes your knees went past your ankles at the front, by about ${Math.round(avg('shin', 'over'))} degrees on average. That is a weak place to push from.`,
+      why: `On ${count('over')} of your ${n} strokes your knees went past your ankles at the front, by about ${Math.round(avg('shin', 'over'))} degrees on average. That is a weak place to push from, so the first part of every drive is wasted effort.`,
       cue: 'Stop when your shins are upright.',
       drill: 'Next session: row 2 minutes looking at your shins in a mirror or your phone, stopping each stroke at upright.',
     }),
     layback: () => ({
       title: 'Lean back less at the finish',
-      why: `On ${count('layback')} of your ${n} strokes you leaned back about ${Math.round(avg('layback', 'layback'))} degrees. A small lean is enough, and the extra costs you time getting back up.`,
+      why: `On ${count('layback')} of your ${n} strokes you leaned back about ${Math.round(avg('layback', 'layback'))} degrees. Past about 11 o'clock the extra adds almost no distance, and it costs you energy and time getting back up.`,
       cue: 'Finish tall, shoulders just behind your hips.',
       drill: 'Next session: 2 minutes at an easy pace, finishing every stroke at "11 o\'clock" and no further.',
     }),
     closed: () => ({
       title: 'Open your body at the finish',
-      why: `On ${count('closed')} of your ${n} strokes your shoulders never got behind your hips, so the stroke ended short.`,
+      why: `On ${count('closed')} of your ${n} strokes your shoulders never got behind your hips, so every stroke ended short: less distance for the same work.`,
       cue: 'Swing back to just past upright before the arms finish.',
       drill: 'Next session: 10 strokes with legs and body only, arms straight, feeling the swing. Then 10 full strokes. Three rounds.',
     }),
@@ -282,7 +301,7 @@ export function coachRowing(a) {
     ? { key: bestKey, ...texts[bestKey](), secondsPer100: 0 }
     : {
       key: 'none', title: 'Nothing leaking. Now test it tired',
-      why: 'Your legs, body and arms fired in the right order, and your rhythm held.',
+      why: 'Your legs, body and arms fired in the right order and your rhythm held, so your effort is going into the flywheel.',
       cue: 'Same stroke, later in the session.',
       drill: "Next session: film the last 300 metres of a hard 1,000. That's where the order falls apart.",
       secondsPer100: 0,
@@ -293,6 +312,9 @@ export function coachRowing(a) {
     const signs = [];
     if (a.earlyRate - a.lateRate > 1.5) {
       signs.push({ key: 'pace', size: (a.earlyRate - a.lateRate) / 1.5, line: `Stroke rate went first: you dropped from ${Math.round(a.earlyRate)} to ${Math.round(a.lateRate)} strokes a minute.` });
+    }
+    if (a.earlyLength !== null && a.earlyLength - a.lateLength > 6) {
+      signs.push({ key: 'length', size: (a.earlyLength - a.lateLength) / 6, line: `Stroke length went first: your hands travelled about ${Math.round(a.earlyLength)} cm early on and ${Math.round(a.lateLength)} cm by the end. Shorter strokes at the same effort mean a slower split.` });
     }
     if (a.earlyRatio - a.lateRatio > 0.2) {
       signs.push({ key: 'rush', size: (a.earlyRatio - a.lateRatio) / 0.2, line: 'Rhythm went first: you started rushing the way back as you tired.' });
@@ -308,7 +330,7 @@ export function coachRowing(a) {
     else fatigueLine = 'Nothing broke down across this piece. Film a longer or later one to find your limit.';
   }
 
-  const clean = rowClean(a);
-  const verdictLine = `${n} strokes, ${clean === n ? 'all clean' : `${clean} clean`}`;
+  const leaks = n - rowClean(a);
+  const verdictLine = `${n} strokes, ${leaks === 0 ? 'no energy leaks' : `${leaks} leaking energy`}`;
   return { score, verdictLine, fix, fatigueKey, fatigueLine };
 }

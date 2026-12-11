@@ -46,7 +46,8 @@ console.log('2. Each fault on its own');
   one('bowing', { lean: 82, knee: 168 }, 'bow');
   one('reaching too high', { reach: 0.8 }, 'high');
   one('hands too far back', { behind: 1.0 }, 'behind');
-  one('rushing back up', { ratio: 0.5 }, 'rush');
+  one('hips too far back', { sitBack: 1.5, knee: 160 }, 'butt');
+  one('bowing at a moderate fold', { lean: 50, knee: 168 }, 'bow');
 }
 console.log('3. Faults on some strokes only; facing left; 30 fps');
 {
@@ -60,7 +61,7 @@ console.log('3. Faults on some strokes only; facing left; 30 fps');
   const left = ski({ facingRight: false, fps: 30, noise: 0.004 });
   check(!left.a.retake && left.a.facingRight === false && faulty(left.a.strokes).length <= 1, `facing left at 30 fps, noisy: clean (${left.a.retake ?? faulty(left.a.strokes).length + ' faulty: ' + names(left.a.strokes)})`);
   const fast = ski({ rate: 50, ratio: 1.0 });
-  check(!fast.a.retake && near(fast.a.rate, 50, 1.5) && fast.c.fix.key === 'none', `50 a minute at 1.0 is not called rushing (rate ${fast.a.rate?.toFixed(1)}, fix ${fast.c?.fix.key})`);
+  check(!fast.a.retake && near(fast.a.rate, 50, 1.5) && fast.c.fix.key === 'none', `50 a minute at 1.0 is fine (rate ${fast.a.rate?.toFixed(1)}, fix ${fast.c?.fix.key})`);
 }
 console.log('4. Clips that cannot be judged');
 {

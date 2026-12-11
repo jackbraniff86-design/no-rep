@@ -243,6 +243,7 @@ export function skiSet(opts = {}) {
     reach: 0.2,          // shin lengths the hands start above the nose
     behind: 0.1,         // shin lengths the hands finish behind the hip
     handsStart: 0.05,    // when in the pull the hands start to come down
+    sitBack: 0,          // shin lengths the hips are pushed back behind the ankles at the bottom
     slowBy: 0,
     overrides: {},
     noise: 0.002, seed: 11, facingRight: true, aspect: 9 / 16, ...opts,
@@ -287,7 +288,8 @@ export function skiTrack(s) {
         o = { ...o, reach: o.reach + (next.reach - o.reach) * q };
       } else o = list[k + 1] ? list[k + 1].o : o;
     }
-    const { knee, hip } = legs(ankle, f, 10 + (170 - o.knee) * D, 0.4);
+    const { knee, hip: hip0 } = legs(ankle, f, 10 + (170 - o.knee) * D, 0.4);
+    const hip = [hip0[0] - f * o.sitBack * 0.2 * D, hip0[1]];
     const lean = (5 + (o.lean - 5) * D) * RAD;
     const sh = [hip[0] + f * 0.25 * Math.sin(lean), hip[1] + 0.25 * Math.cos(lean)];
     const nose = [sh[0] + f * 0.03, sh[1] + 0.09];

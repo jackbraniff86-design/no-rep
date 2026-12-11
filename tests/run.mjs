@@ -129,7 +129,7 @@ console.log('10. Each fault on its own');
   one('knees early', { kneesStart: 0.05 }, 'knees');
   one('rushing the slide', { ratio: 0.8 }, 'rush');
   one('over-reaching', { sCatch: 0.06 }, 'over');
-  one('too much layback', { layback: 45 }, 'layback');
+  one('too much layback', { layback: 40 }, 'layback');
   one('not opening', { layback: -5 }, 'closed');
 }
 console.log('11. Faults on some strokes only; facing left; 30 fps');

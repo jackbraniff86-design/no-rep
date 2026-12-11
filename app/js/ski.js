@@ -3,28 +3,29 @@
 // There is no rep standard on the SkiErg, so nothing here is a "no-rep". The judge
 // checks each stroke for how the pull is made: hands not too high at the top, the
 // trunk folding (a crunch, not arms only, not a squat, not a straight-leg bow), the
-// hands coming down with the trunk, a finish beside the thighs, and the rhythm.
-// It cannot see the monitor, so it knows nothing about pace.
+// hands coming down with the trunk, a finish beside the thighs. Each fault is a leak:
+// energy that doesn't reach the handles, so time lost in the race. The faults follow
+// Concept2's list of common SkiErg errors. It cannot see the monitor, so no split.
 
 import { Stats, angle, cutLoop } from './pose.js';
 import { prepare, peaks, argMin, argMax, progressWhen, rank, deg } from './signal.js';
 
 /** First-pass thresholds. They need checking against real clips scored by a coach. */
 export const SKI_RULES = {
-  highOver: 0.5,     // shin lengths the hands may start above the nose
-  behindOver: 0.6,   // shin lengths the hands may finish behind the hip
+  highOver: 0.35,    // shin lengths the hands may start above the nose (Concept2: slightly above the eyes)
+  behindOver: 0.3,   // shin lengths the hands may finish behind the hip (Concept2: alongside the thighs)
   leanMin: 25,       // degrees the trunk must fold forward, or it's an arms-only pull
-  leanMax: 70,       // more than this with straight legs is a bow
+  bowLean: 40,       // a fold this deep with straight legs is a bow (Concept2: hinging with no knee bend)
+  buttBack: 1.1,     // shin lengths the hips may sit behind the ankles at the bottom (Concept2: butt too far out)
   bowKnee: 150,      // "straight legs" means the knee never bends past this
   squatKnee: 105,    // knee angle below this is a squat
   handsBy: 0.2,      // with the trunk half folded, the hands must be at least this far down
-  rushBelow: 0.7,    // way up shorter than this many pulls = rushing
   minTracked: 0.5,
 };
 
 export const SKI_FAULTS = {
   arms: 'Arms only', lag: 'Arms left behind', squat: 'Squatting', bow: 'Bowing',
-  high: 'Reaching too high', behind: 'Hands too far back', rush: 'Rushing back up',
+  high: 'Reaching too high', behind: 'Hands too far back', butt: 'Hips too far back',
 };
 
 export function analyseSki(track, rules = SKI_RULES) {
@@ -66,6 +67,7 @@ export function analyseSki(track, rules = SKI_RULES) {
     const iLean = argMax(lean, a, b);
     const leanMax = lean[iLean], swing = leanMax - lean[a];
     const kneeMin = knee[argMin(knee, a, b)];
+    const hipsBack = (P.an.x[iLean] - P.hip.x[iLean]) * f / unit;
     const reach = nose ? (P.wr.y[a] - nose.y[a]) / unit : (P.wr.y[a] - P.sh.y[a]) / unit - 0.45;
     let behind = -Infinity;
     for (let i = Math.max(a, fin - 1); i <= Math.min(b, fin + 1); i++) behind = Math.max(behind, (P.hip.x[i] - P.wr.x[i]) * f / unit);
@@ -77,13 +79,13 @@ export function analyseSki(track, rules = SKI_RULES) {
     if (leanMax < rules.leanMin) faults.push('arms');
     if (handsAt !== null && handsAt < rules.handsBy) faults.push('lag');
     if (kneeMin < rules.squatKnee) faults.push('squat');
-    if (leanMax > rules.leanMax && kneeMin > rules.bowKnee) faults.push('bow');
+    if (leanMax > rules.bowLean && kneeMin > rules.bowKnee) faults.push('bow');
+    if (hipsBack > rules.buttBack) faults.push('butt');
     if (reach > rules.highOver) faults.push('high');
     if (behind > rules.behindOver) faults.push('behind');
-    if (recovery / drive < rules.rushBelow) faults.push('rush');
     out.strokes.push({
       id: out.strokes.length, t: t[a], drive, recovery, ratio: recovery / drive,
-      lean: leanMax, knee: kneeMin, reach, behind, handsAt, faults,
+      lean: leanMax, knee: kneeMin, reach, behind, hipsBack, handsAt, faults,
       verdict: faults.length === 0 ? 'good' : faults.length === 1 ? 'close' : 'noRep',
     });
   }
@@ -115,7 +117,7 @@ export function skiLoop(track, a) {
   return cutLoop(track, a.side, a.facingRight, s.t, s.t + s.drive + s.recovery);
 }
 
-const WEIGHT = { arms: 26, lag: 24, squat: 16, bow: 16, rush: 16, high: 12, behind: 12 };
+const WEIGHT = { arms: 26, lag: 24, squat: 16, bow: 16, butt: 14, high: 12, behind: 12 };
 
 export function coachSki(a) {
   const n = a.strokes.length;
@@ -124,13 +126,13 @@ export function coachSki(a) {
   const texts = {
     arms: () => ({
       title: 'Pull with your body, not your arms',
-      why: `On ${count('arms')} of your ${n} strokes your trunk folded only about ${Math.round(avg('lean', 'arms'))} degrees. Your arms and shoulders are doing the pull on their own, and they will not last eight minutes of race.`,
+      why: `On ${count('arms')} of your ${n} strokes your trunk folded only about ${Math.round(avg('lean', 'arms'))} degrees. Your arms and shoulders are doing the pull on their own: small muscles burning energy for little distance, and they fade long before the 1,000 metres are up.`,
       cue: 'Crunch your ribs towards your hips and let your bodyweight drop onto the handles.',
       drill: 'Next session: 3 lots of 15 strokes with your arms locked at a slight bend, moving only by folding at the hips. Then ski normally for a minute.',
     }),
     lag: () => ({
       title: 'Bring your hands down with your body',
-      why: `On ${count('lag')} of your ${n} strokes your trunk was half way down while your hands had barely moved. The fold is the strongest part of the pull, and it went into nothing.`,
+      why: `On ${count('lag')} of your ${n} strokes your trunk was half way down while your hands had barely moved. The fold is the strongest part of the pull, and that energy went into nothing.`,
       cue: 'Hands and ribs start together. Keep your elbows bent and the handles close.',
       drill: 'Next session: 2 minutes easy, pausing for a second at the top of each stroke, then starting hands and hips at the same moment.',
     }),
@@ -146,15 +148,15 @@ export function coachSki(a) {
       cue: 'Let your knees bend a little as your hips go back.',
       drill: 'Next session: 3 lots of 20 strokes finishing each one in a quarter squat, chest over your thighs.',
     }),
-    rush: () => ({
-      title: 'Take your time on the way up',
-      why: `Your way back up took ${a.ratio.toFixed(1)} times as long as your pull. The way up is your rest, and rushing it costs you breath without adding metres.`,
-      cue: 'Pull hard, rise easy. Breathe in on the way up.',
-      drill: 'Next session: 3 lots of 2 minutes at five strokes a minute fewer than normal, pulling just as hard each stroke.',
+    butt: () => ({
+      title: 'Keep your hips over your feet',
+      why: `On ${count('butt')} of your ${n} strokes your hips pushed about ${Math.round(avg('hipsBack', 'butt') * 40)} cm behind your ankles. Your weight goes backwards instead of down onto the handles, so you spend energy holding your balance rather than pulling.`,
+      cue: 'Crunch down, not back. Hips stay roughly over your heels.',
+      drill: 'Next session: 3 lots of 20 strokes standing a few centimetres closer to the machine, feeling your weight drop through the handles.',
     }),
     high: () => ({
       title: 'Start with your hands lower',
-      why: `On ${count('high')} of your ${n} strokes your hands started about ${Math.round(avg('reach', 'high') * 40)} cm above your nose. Reaching that high costs time and loads your shoulders before the pull begins.`,
+      why: `On ${count('high')} of your ${n} strokes your hands started about ${Math.round(avg('reach', 'high') * 40)} cm above your nose. Reaching that high adds no useful pull: it costs time and energy and loads your shoulders before the pull begins.`,
       cue: 'Hands just above eye level, elbows bent.',
       drill: 'Next session: 2 minutes easy, stopping your hands at eye level every stroke.',
     }),
@@ -196,6 +198,6 @@ export function coachSki(a) {
     if (top) { fatigueKey = top.key; fatigueLine = top.line; }
     else fatigueLine = 'Nothing broke down across this piece. Film a longer or later one to find your limit.';
   }
-  const clean = skiClean(a);
-  return { score, verdictLine: `${n} strokes, ${clean === n ? 'all clean' : `${clean} clean`}`, fix, fatigueKey, fatigueLine };
+  const leaks = n - skiClean(a);
+  return { score, verdictLine: `${n} strokes, ${leaks === 0 ? 'no energy leaks' : `${leaks} leaking energy`}`, fix, fatigueKey, fatigueLine };
 }

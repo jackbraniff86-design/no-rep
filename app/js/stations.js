@@ -74,18 +74,18 @@ export const STATIONS = {
 
   rowing: {
     key: 'rowing', name: 'Rowing', italic: 'Rowing', number: 5, color: 'mint', fps: 24, unit: 'stroke',
-    blurb: 'Checks every stroke for legs, body, arms in the right order, and finds the fault that costs you most.',
+    blurb: 'Finds where each stroke leaks energy, measures your stroke length, and gives you the one fix that saves you the most time.',
     howTo: [
       'Side-on to the rower, phone level with the seat, about three metres away.',
       'The whole machine and your whole body in frame, turned sideways (landscape).',
       'Film at least ten strokes at race pace, ideally late in a session.',
     ],
-    promise: 'You get a score, every faulty stroke with its timestamp, and the one fix to work on.',
-    footnote: 'Judged from tracked joints only. The app cannot see the monitor, so it knows nothing about your pace. Treat cues as a starting point, and stop if anything hurts.',
+    promise: 'You get an efficiency score, every stroke that leaks energy with its timestamp, and the one fix to work on.',
+    footnote: 'Judged from tracked joints only. The app cannot see the monitor, so it cannot give you a split. Stroke length assumes a 40 cm shin, so use it to compare your own clips. Treat cues as a starting point, and stop if anything hurts.',
     analyse: analyseRowing, coach: coachRowing, loop: rowingLoop,
     demo: { url: 'demo/rowing-side.mp4', note: 'A 12-second stock clip from Pexels, tracked and judged on your phone like your own video would be.' },
     samples: () => [rowingTrack(ROW_SAMPLE_FRESH), rowingTrack(ROW_SAMPLE_TIRED)],
-    legend: [['good', 'Clean'], ['close', 'One fault'], ['noRep', 'Two or more']],
+    legend: [['good', 'No leaks'], ['close', 'One leak'], ['noRep', 'Two or more']],
     items: (a) => a.strokes.map((s) => ({
       id: s.id, t: s.t, verdict: s.verdict, dot: false, lead: 0.3,
       name: `Stroke ${s.id + 1}`,
@@ -95,8 +95,8 @@ export const STATIONS = {
     subline: (a) => `${Math.round(a.rate)} strokes a minute`,
     stats: (a) => [
       [`${Math.round(a.rate)}`, 'strokes a minute'],
-      [`1 : ${a.ratio.toFixed(1)}`, 'push to way back'],
-      [pct(rowClean(a) / a.strokes.length), 'clean strokes'],
+      a.length ? [`${Math.round(a.length)} cm`, 'stroke length, roughly'] : [`1 : ${a.ratio.toFixed(1)}`, 'push to way back'],
+      [pct(rowClean(a) / a.strokes.length), 'strokes with no leaks'],
     ],
     chart: (a) => ({
       title: 'When your arms started, stroke by stroke',
@@ -108,37 +108,38 @@ export const STATIONS = {
       caption: 'How far through the leg push you were when your arms began to bend. Bars above the line waited for the legs. Bars under it pulled early.',
     }),
     trend: (a) => ({ v: rowClean(a) / a.strokes.length * 100, text: pct(rowClean(a) / a.strokes.length), better: 'up' }),
-    trendTitle: 'Clean strokes',
-    trendNote: 'The share of strokes with nothing flagged.',
+    trendTitle: 'Strokes with no leaks',
+    trendNote: 'The share of strokes where none of your effort leaked.',
     trendChange: (d) => `${d < 0 ? '' : '+'}${Math.round(d)} points since your first clip`,
-    fatigueNames: { pace: 'Stroke rate', rush: 'Rhythm', order: 'Technique' },
+    fatigueNames: { pace: 'Stroke rate', rush: 'Rhythm', order: 'Technique', length: 'Stroke length' },
     compare: (a) => [
-      ['Clean strokes', pct(rowClean(a) / a.strokes.length), rowClean(a) / a.strokes.length],
+      ['No leaks', pct(rowClean(a) / a.strokes.length), rowClean(a) / a.strokes.length],
       ['Strokes a minute', `${Math.round(a.rate)}`, null],
+      ['Stroke length', a.length ? `${Math.round(a.length)} cm` : '?', a.length],
       ['Push to way back', `1 : ${a.ratio.toFixed(1)}`, a.ratio],
       ['Arms early', pct(a.shares.arms), -a.shares.arms],
       ['Knees early', pct(a.shares.knees), -a.shares.knees],
     ],
     summary: (a) => {
-      const lines = [`${Math.round(a.rate)} strokes a minute, push to way back 1 : ${a.ratio.toFixed(1)}, ${pct(rowClean(a) / a.strokes.length)} clean strokes.`];
+      const lines = [`${Math.round(a.rate)} strokes a minute, push to way back 1 : ${a.ratio.toFixed(1)}${a.length ? `, stroke length about ${Math.round(a.length)} cm` : ''}, ${pct(rowClean(a) / a.strokes.length)} strokes with no leaks.`];
       const found = Object.entries(a.shares).filter(([, v]) => v > 0).map(([k, v]) => `${FAULT_NAMES[k].toLowerCase()} on ${pct(v)}`);
-      if (found.length) lines.push(`Faults: ${found.join(', ')}.`);
+      if (found.length) lines.push(`Energy leaks: ${found.join(', ')}.`);
       return lines;
     },
   },
   ski: {
     key: 'ski', name: 'SkiErg', italic: 'Erg', number: 1, color: 'lilac', fps: 24, unit: 'stroke',
-    blurb: 'Checks every stroke for a pull made by your body, not just your arms, and finds the fault that costs you most.',
+    blurb: "Finds where each pull leaks energy, against Concept2's list of common faults, and gives you the one fix that saves you the most time.",
     howTo: [
       'Side-on to the machine, phone at hip height, about three metres away.',
       'Your whole body in frame, with your hands still in shot at the top of the pull.',
       'Film at least ten strokes at race pace, ideally late in a session.',
     ],
-    promise: 'You get a score, every faulty stroke with its timestamp, and the one fix to work on.',
-    footnote: 'Judged from tracked joints only. The app cannot see the monitor, so it knows nothing about your pace. Treat cues as a starting point, and stop if anything hurts.',
+    promise: 'You get an efficiency score, every stroke that leaks energy with its timestamp, and the one fix to work on.',
+    footnote: 'Judged from tracked joints only. The app cannot see the monitor, so it cannot give you a split. Treat cues as a starting point, and stop if anything hurts.',
     analyse: analyseSki, coach: coachSki, loop: skiLoop,
     samples: () => [skiTrack(SKI_SAMPLE_FRESH), skiTrack(SKI_SAMPLE_TIRED)],
-    legend: [['good', 'Clean'], ['close', 'One fault'], ['noRep', 'Two or more']],
+    legend: [['good', 'No leaks'], ['close', 'One leak'], ['noRep', 'Two or more']],
     items: (a) => a.strokes.map((s) => ({
       id: s.id, t: s.t, verdict: s.verdict, dot: false, lead: 0.3,
       name: `Stroke ${s.id + 1}`, detail: s.faults.map((k) => SKI_FAULTS[k]).join(', '),
@@ -148,7 +149,7 @@ export const STATIONS = {
     stats: (a) => [
       [`${Math.round(a.rate)}`, 'strokes a minute'],
       [`${Math.round(a.lean)}°`, 'trunk fold'],
-      [pct(skiClean(a) / a.strokes.length), 'clean strokes'],
+      [pct(skiClean(a) / a.strokes.length), 'strokes with no leaks'],
     ],
     chart: (a) => ({
       title: 'How far your trunk folded, stroke by stroke',
@@ -157,21 +158,21 @@ export const STATIONS = {
       caption: `Degrees of fold beyond ${SKI_RULES.leanMin}. Bars under the line were pulled with the arms alone.`,
     }),
     trend: (a) => ({ v: skiClean(a) / a.strokes.length * 100, text: pct(skiClean(a) / a.strokes.length), better: 'up' }),
-    trendTitle: 'Clean strokes',
-    trendNote: 'The share of strokes with nothing flagged.',
+    trendTitle: 'Strokes with no leaks',
+    trendNote: 'The share of strokes where none of your effort leaked.',
     trendChange: (d) => `${d < 0 ? '' : '+'}${Math.round(d)} points since your first clip`,
     fatigueNames: { pace: 'Stroke rate', body: 'Your trunk fold', order: 'Technique' },
     compare: (a) => [
-      ['Clean strokes', pct(skiClean(a) / a.strokes.length), skiClean(a) / a.strokes.length],
+      ['No leaks', pct(skiClean(a) / a.strokes.length), skiClean(a) / a.strokes.length],
       ['Strokes a minute', `${Math.round(a.rate)}`, null],
       ['Trunk fold', `${Math.round(a.lean)}°`, null],
       ['Arms only', pct(a.shares.arms), -a.shares.arms],
-      ['Rushing back up', pct(a.shares.rush), -a.shares.rush],
+      ['Hips too far back', pct(a.shares.butt), -a.shares.butt],
     ],
     summary: (a) => {
-      const lines = [`${Math.round(a.rate)} strokes a minute, trunk fold ${Math.round(a.lean)} degrees, ${pct(skiClean(a) / a.strokes.length)} clean strokes.`];
+      const lines = [`${Math.round(a.rate)} strokes a minute, trunk fold ${Math.round(a.lean)} degrees, ${pct(skiClean(a) / a.strokes.length)} strokes with no leaks.`];
       const found = Object.entries(a.shares).filter(([, v]) => v > 0).map(([k, v]) => `${SKI_FAULTS[k].toLowerCase()} on ${pct(v)}`);
-      if (found.length) lines.push(`Faults: ${found.join(', ')}.`);
+      if (found.length) lines.push(`Energy leaks: ${found.join(', ')}.`);
       return lines;
     },
   },

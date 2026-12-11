@@ -3,12 +3,15 @@
 //   #/s/<station> one station: film, history, trend
 //   #/c/<id>      one clip's result
 //   #/c/<id>/vs   that clip against an earlier one (ghost overlay)
+//   #/pay[/<station>]  Race Pass and Coach Review
+//   #/welcome     back from paying
 
 import { STATIONS, COMING } from './stations.js';
 import { clock, duration, frameAt } from './pose.js';
 import * as store from './store.js';
 import { trackVideo } from './tracker.js';
 import { drawFrame, drawGhost, barChart, lineChart, COLORS } from './draw.js';
+import { LINKS, PRICES, hasPass, passUntil, claimFromUrl, mayFilm } from './pay.js';
 
 const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -108,6 +111,7 @@ async function home() {
     ${tiles}
     <p class="kicker section">Coming next</p>
     ${coming}
+    <p class="small dim">${hasPass() ? `Race Pass active until ${day(passUntil())}.` : 'Your first clip on each station is free. <a href="#/pay" style="text-decoration:underline">Race Pass</a> for unlimited clips.'}</p>
     <p class="small dim">Your video is analysed on this phone and never uploaded. To keep this on your home screen, use Share, then Add to Home Screen.</p>
     <p class="small dim">Not affiliated with or endorsed by HYROX. <a href="../" style="text-decoration:underline">About No Rep</a></p>`;
 }
@@ -164,14 +168,23 @@ async function station(key) {
     if (history.some((c) => c.isSample)) body += `<button class="link" data-act="clear-samples">Clear the sample and demo clips</button>`;
   }
   const busy = job && job.station === key && (job.phase === 'model' || job.phase === 'tracking');
+  const open = mayFilm(history);
+  const filmBtn = open
+    ? `<label class="btn coral ${busy ? 'off' : ''}"><input type="file" accept="video/*" capture="environment" data-act="pick" hidden ${busy ? 'disabled' : ''}>Film a set</label>`
+    : `<a class="btn coral" href="#/pay/${key}">Film a set</a>`;
+  const chooseBtn = open
+    ? `<label class="btn panel ${busy ? 'off' : ''}"><input type="file" accept="video/*" data-act="pick" hidden ${busy ? 'disabled' : ''}>Choose a video</label>`
+    : `<a class="btn panel" href="#/pay/${key}">Choose a video</a>`;
   app.innerHTML = `
     <a class="back" href="#/" aria-label="Back">‹</a>
     <p class="kicker">Station ${two(st.number)}</p>
     <h1>${st.name === st.italic ? `<em>${st.name}</em>` : st.name.replace(st.italic, `<em>${st.italic}</em>`)}</h1>
     ${jobTile(key)}
-    <label class="btn coral ${busy ? 'off' : ''}"><input type="file" accept="video/*" capture="environment" data-act="pick" hidden ${busy ? 'disabled' : ''}>Film a set</label>
+    ${filmBtn}
+    ${open && !hasPass() ? '<p class="small dim">Your first clip on this station is free.</p>' : ''}
+    ${!open ? '<p class="small dim">You have used your free clip on this station. The Race Pass gives you unlimited clips on every station for 12 weeks.</p>' : ''}
     <div class="two">
-      <label class="btn panel ${busy ? 'off' : ''}"><input type="file" accept="video/*" data-act="pick" hidden ${busy ? 'disabled' : ''}>Choose a video</label>
+      ${chooseBtn}
       <button class="btn panel" data-act="samples">Try a sample set</button>
     </div>
     ${st.demo ? `<button class="btn panel ${busy ? 'off' : ''}" data-act="demo">Try it on a real video</button>
@@ -187,6 +200,42 @@ async function station(key) {
     if (act === 'clear-samples') { await store.clearSamples(key); render(); }
     if (act === 'cancel-job') { if (job) job.signal.cancelled = true; job = null; render(); }
   };
+}
+
+// ---------- Paying ----------
+
+function pay(stationKey) {
+  const st = STATIONS[stationKey];
+  app.innerHTML = `
+    <a class="back" href="${st ? `#/s/${st.key}` : '#/'}" aria-label="Back">‹</a>
+    <p class="kicker">Keep going</p>
+    <h1>Stop leaking <em>time.</em></h1>
+    <p class="lead">Every station you lose energy on costs you time on the next run. Find the leak, fix it, and prove it clip against clip.</p>
+    <div class="tile mustard">
+      <div class="row"><span class="kicker">Race Pass · 12 weeks</span><span class="kicker">One payment</span></div>
+      <div class="row left"><span class="huge">${PRICES.race}</span></div>
+      <p class="strong">Unlimited clips on every station for a full race build. Your energy leaks, the one fix that saves you the most time, and your progress clip against clip.</p>
+      <a class="btn" style="background:#111;color:#fff" href="${LINKS.race}">Get the Race Pass</a>
+      <p class="small">No subscription, nothing renews. Buy it on the phone you film with: the pass is kept on this phone and browser.</p>
+    </div>
+    <div class="tile coral">
+      <div class="row"><span class="kicker">Coach Review · one station</span></div>
+      <div class="row left"><span class="huge">${PRICES.review}</span></div>
+      <p class="strong">Jack Braniff watches your clip and the app's numbers and sends you a short video: where you are leaking energy and time, and what to fix first.</p>
+      <a class="btn" style="background:#111;color:#fff" href="${LINKS.review}">Book a Coach Review</a>
+      <p class="small">Jack emails you within 24 hours of paying to collect your clip.</p>
+    </div>
+    <p class="small dim">Payments are taken by Stripe. Your first clip on each station stays free.</p>`;
+}
+
+function welcome() {
+  app.innerHTML = `
+    <p class="kicker top">Race Pass</p>
+    <h1>You're <em>in.</em></h1>
+    <div class="tile mint"><span class="kicker">Active until</span>
+      <div class="row left"><span class="huge">${day(passUntil(), false)}</span></div>
+      <p class="strong">Unlimited clips on every station on this phone. Film a set, fix one thing, then film it again.</p></div>
+    <a class="btn coral" href="#/">Pick a station</a>`;
 }
 
 // ---------- Result ----------
@@ -379,6 +428,8 @@ async function render() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   try {
     if (parts[0] === 's') await station(parts[1]);
+    else if (parts[0] === 'pay') pay(parts[1]);
+    else if (parts[0] === 'welcome') welcome();
     else if (parts[0] === 'c' && parts[2] === 'vs') await compare(parts[1]);
     else if (parts[0] === 'c') await result(parts[1]);
     else await home();
@@ -394,6 +445,7 @@ window.addEventListener('hashchange', () => {
   if (location.hash !== lastHash) { lastHash = location.hash; window.scrollTo(0, 0); }
   render();
 });
+claimFromUrl();
 lastHash = location.hash;
 render();
 
