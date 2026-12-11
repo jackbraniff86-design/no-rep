@@ -168,3 +168,23 @@ export function clock(seconds) {
   const s = Math.floor(Math.max(0, seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+// ---- Body size ----
+// The tracker measures in shin lengths. Your height turns that into centimetres: knee height is about 0.285 of
+// standing height and ankle height about 0.039 (Drillis and Contini anthropometric ratios), so knee to ankle is
+// about 0.246 of height. Without a height we assume a 40 cm shin (someone about 163 cm tall).
+const HEIGHT_KEY = 'norep-height';
+export const SHIN_RATIO = 0.246;
+export const DEFAULT_SHIN_CM = 40;
+const box = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+export function heightCm() {
+  const v = Number(box()?.getItem(HEIGHT_KEY));
+  return v >= 120 && v <= 230 ? v : 0;
+}
+export function setHeightCm(v) {
+  const n = Math.round(Number(v));
+  if (n >= 120 && n <= 230) box()?.setItem(HEIGHT_KEY, String(n)); else box()?.removeItem(HEIGHT_KEY);
+  return heightCm();
+}
+/** Shin length in cm: from the saved height if there is one, else the 40 cm assumption. */
+export const shinCm = () => (heightCm() ? heightCm() * SHIN_RATIO : DEFAULT_SHIN_CM);

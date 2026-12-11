@@ -61,8 +61,28 @@
     <div class="tile panel">
       <div class="step"><b>1</b><span>Film a set side-on, with your whole body in frame. Ten reps or strokes is enough.</span></div>
       <div class="step"><b>2</b><span>The app follows your joints and finds every stroke, pull or rep where energy leaks out.</span></div>
-      <div class="step"><b>3</b><span>You get an efficiency score, every leak with its timestamp, and one fix with a cue and a drill.</span></div>
+      <div class="step"><b>3</b><span>You get an efficiency score, every leak with its timestamp, and one fix with a cue and a drill. Save the clip with it all drawn on, ready to post.</span></div>
       <div class="step"><b>4</b><span>Film again next week and lay the two clips over each other to see what changed.</span></div>
+    </div>
+
+    <h2>Film it <em>right</em></h2>
+    <div class="tile lilac">
+      <div class="step"><b>1</b><span><b>Side-on.</b> Stand the phone at about hip height, three or four metres away, at right angles to the machine or sled.</span></div>
+      <div class="step"><b>2</b><span><b>Phone still.</b> Prop it on a bag or a bottle. A hand-held phone moves, and the tracking reads that as you moving.</span></div>
+      <div class="step"><b>3</b><span><b>Whole body in frame</b> from the first stroke to the last, feet included.</span></div>
+      <div class="step"><b>4</b><span><b>Just you in shot.</b> People walking behind you can confuse the tracking.</span></div>
+      <div class="step"><b>5</b><span><b>Good light and fitted kit.</b> A baggy top hides where your hips and shoulders are.</span></div>
+      <div class="step"><b>6</b><span><b>Ten strokes or reps at race pace</b>, late in a session if you can. Leaks show up when you're tired.</span></div>
+    </div>
+
+    <h2>How it's <em>measured</em></h2>
+    <div class="tile panel">
+      <div class="step"><b>1</b><span><b>Tracking.</b> Google's MediaPipe pose model finds your joints in every frame, 20 to 24 times a second, in your phone's browser. No-one sees the video but you.</span></div>
+      <div class="step"><b>2</b><span><b>Strokes and reps</b> are found from how your joints move, so timings are accurate to about one tracked frame (around a twentieth of a second).</span></div>
+      <div class="step"><b>3</b><span><b>Angles</b> are most accurate from a true side view. Film at an angle and they come out smaller than they are.</span></div>
+      <div class="step"><b>4</b><span><b>Distances</b>, like stroke length, use your height. Treat them as close, not exact, and use them to compare your own clips.</span></div>
+      <div class="step"><b>5</b><span><b>Leaks</b> are judged against rules from coaching guidance and published research (Concept2 and British Rowing for the ergs). On the ergs and the sled pull, a leak has to show up on at least a quarter of your strokes before it becomes your one fix. Wall balls are judged rep by rep against parallel; the sled push compares you with your own start.</span></div>
+      <p class="small dim">It can't see the monitor, the weight on the sled or your heart rate, so it judges how you move, not your split. The cues are a starting point. Stop if anything hurts.</p>
     </div>
 
     <h2>Five stations <em>now</em></h2>
@@ -116,6 +136,7 @@
     </form>
   </template>
 
+  <script type="module" src="app/js/inapp.js"></script>
   <script type="module">
     import { frameAt } from './app/js/pose.js';
     import { drawFrame, COLORS } from './app/js/draw.js';

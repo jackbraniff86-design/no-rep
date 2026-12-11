@@ -6,7 +6,7 @@
 //
 // Target height is NOT judged: pose tracking sees the athlete, not the ball.
 
-import { Stats, nearSide, sideJoint, seen, J, fps as trackFps, cutLoop } from './pose.js';
+import { Stats, nearSide, sideJoint, seen, J, fps as trackFps, cutLoop, shinCm } from './pose.js';
 
 /** First-pass thresholds. They need checking against real clips scored by a coach. */
 export const WALL_BALL_RULES = {
@@ -16,9 +16,8 @@ export const WALL_BALL_RULES = {
   minTracked: 0.5,     // below this share of tracked frames the clip is not judged
 };
 
-/** A shin is roughly 40 cm on most adults. Only used to make depth readable. */
-export const SHIN_CM = 40;
-export const cm = (shins) => Math.round(Math.abs(shins) * SHIN_CM);
+/** Shin lengths to centimetres, from the athlete's height (or a 40 cm shin). Only used to make depth readable. */
+export const cm = (shins) => Math.round(Math.abs(shins) * shinCm());
 
 export function analyseWallBalls(track, rules = WALL_BALL_RULES) {
   const frames = track.frames;

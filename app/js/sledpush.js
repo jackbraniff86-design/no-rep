@@ -6,7 +6,7 @@
 // stops. Then it looks at what changed inside the clip, and the app compares the
 // numbers with earlier clips. It cannot see the sled or the load.
 
-import { Stats, nearSide, sideJoint, angle, fps as trackFps, LOOP_STEPS } from './pose.js';
+import { Stats, nearSide, sideJoint, angle, fps as trackFps, LOOP_STEPS, shinCm } from './pose.js';
 import { peaks, deg } from './signal.js';
 
 export const SLED_PUSH_RULES = {
@@ -17,7 +17,6 @@ export const SLED_PUSH_RULES = {
   straightElbow: 150, // elbow angle above this = straight arms
   contactHand: 0.7,   // hands closer to the shoulder than this many shin lengths = full contact
 };
-const SHIN_M = 0.4;   // assumed shin length, used only to turn shin lengths into metres
 
 export const PUSH_POSITIONS = { straight: 'Straight arms', bent: 'Bent arms', contact: 'Full contact' };
 
@@ -110,7 +109,7 @@ export function analyseSledPush(track, rules = SLED_PUSH_RULES) {
         id: out.strides.length, t: t[i0], period: t[i1] - t[i0], hasStop, afterBreak: false, faults: [],
         trunk: Stats.median(trunk),
         shin: deg(Math.atan2(P.kn.y[i0] - P.an.y[i0], (P.kn.x[i0] - P.an.x[i0]) * f)),
-        len: (P.hip.x[i1] - P.hip.x[i0]) * f / unit / 2 * SHIN_M * 100,       // centimetres a step
+        len: (P.hip.x[i1] - P.hip.x[i0]) * f / unit / 2 * (shinCm() / 100) * 100,       // centimetres a step
         verdict: 'good',
       });
     }
@@ -128,7 +127,7 @@ export function analyseSledPush(track, rules = SLED_PUSH_RULES) {
   out.stepRate = 120 / period;
   out.periodSD = Stats.sd(use.map((s) => s.period));
   out.stepLen = Stats.median(use.map((s) => s.len));
-  out.speed = Stats.median(moving) * SHIN_M;
+  out.speed = Stats.median(moving) * (shinCm() / 100);
   out.trunk = Stats.median(S.map((s) => s.trunk));
   out.shin = Stats.median(S.map((s) => s.shin));
   out.stopTotal = out.stops.reduce((x, s) => x + s.seconds, 0);

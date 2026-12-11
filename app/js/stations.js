@@ -1,9 +1,9 @@
 // What each station is, and how the screens should show its results.
 // The screens (app.js) know nothing about wall balls or rowing: they ask here.
 
-import { clock } from './pose.js';
+import { clock, shinCm } from './pose.js';
 import {
-  analyseWallBalls, coachWallBalls, wallBallLoop, wbNoReps, wbClose, wbSecondsPerCounted, cm, SHIN_CM,
+  analyseWallBalls, coachWallBalls, wallBallLoop, wbNoReps, wbClose, wbSecondsPerCounted, cm,
 } from './wallball.js';
 import { analyseRowing, coachRowing, rowingLoop, rowClean, FAULT_NAMES, ROWING_RULES } from './rowing.js';
 import { analyseSki, coachSki, skiLoop, skiClean, SKI_FAULTS, SKI_RULES } from './ski.js';
@@ -47,7 +47,7 @@ export const STATIONS = {
     ],
     chart: (a) => ({
       title: 'Depth, rep by rep',
-      bars: a.reps.map((r) => ({ v: r.margin * SHIN_CM, verdict: r.verdict })),
+      bars: a.reps.map((r) => ({ v: r.margin * shinCm(), verdict: r.verdict })),
       line: 0,
       caption: 'Centimetres your hips got below your knees. Bars under the line stopped short.',
     }),
@@ -60,7 +60,7 @@ export const STATIONS = {
       ['No-reps', `${wbNoReps(a)} of ${a.reps.length}`, -wbNoReps(a) / Math.max(1, a.reps.length)],
       ['Per counted rep', `${wbSecondsPerCounted(a).toFixed(1)} s`, -wbSecondsPerCounted(a)],
       ['Per rep working', `${a.cycle.toFixed(1)} s`, -a.cycle],
-      ['Depth below knee', `${Math.round(a.marginAvg * SHIN_CM)} cm`, null],
+      ['Depth below knee', `${Math.round(a.marginAvg * shinCm())} cm`, null],
       ['Rest', `${Math.round(a.restTotal)} s`, -a.restTotal],
     ],
     summary: (a) => {
@@ -81,7 +81,7 @@ export const STATIONS = {
       'Film at least ten strokes at race pace, ideally late in a session.',
     ],
     promise: 'You get an efficiency score, every stroke that leaks energy with its timestamp, and the one fix to work on.',
-    footnote: 'Judged from tracked joints only. The app cannot see the monitor, so it cannot give you a split. Stroke length assumes a 40 cm shin, so use it to compare your own clips. Treat cues as a starting point, and stop if anything hurts.',
+    footnote: 'Judged from tracked joints only. The app cannot see the monitor, so it cannot give you a split. Stroke length is worked out from your height, so treat it as close, not exact, and use it to compare your own clips. Treat cues as a starting point, and stop if anything hurts.',
     analyse: analyseRowing, coach: coachRowing, loop: rowingLoop,
     demo: { url: 'demo/rowing-side.mp4', note: 'A 12-second stock clip from Pexels, tracked and judged on your phone like your own video would be.' },
     samples: () => [rowingTrack(ROW_SAMPLE_FRESH), rowingTrack(ROW_SAMPLE_TIRED)],
@@ -236,7 +236,7 @@ export const STATIONS = {
       'Film a length at race load, ideally late in a session. Nobody else in the shot.',
     ],
     promise: 'You get your angles, your arm position, step rate, step length and every stop, to compare with your next clip.',
-    footnote: 'Nobody has published a best shin or trunk angle for the sled push, so nothing here is marked right or wrong: the app measures you and compares you with yourself. Speed and step length assume a 40 cm shin, so use them to compare your own clips, not as exact figures. Treat cues as a starting point, and stop if anything hurts.',
+    footnote: 'Nobody has published a best shin or trunk angle for the sled push, so nothing here is marked right or wrong: the app measures you and compares you with yourself. Speed and step length are worked out from your height, so use them to compare your own clips, not as exact figures. Treat cues as a starting point, and stop if anything hurts.',
     analyse: analyseSledPush, coach: coachSledPush, loop: sledPushLoop,
     samples: () => [sledPushTrack(SLED_PUSH_SAMPLE_FRESH), sledPushTrack(SLED_PUSH_SAMPLE_TIRED)],
     legend: [['good', 'Like your start'], ['close', 'More upright than your start']],

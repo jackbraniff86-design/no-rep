@@ -7,7 +7,9 @@
 //   #/welcome     back from paying
 
 import { STATIONS, COMING } from './stations.js';
-import { clock, duration, frameAt } from './pose.js';
+import { clock, duration, frameAt, heightCm, setHeightCm } from './pose.js';
+import './inapp.js';
+import { makeGradedVideo, saveVideo, recordFormat } from './export.js';
 import * as store from './store.js';
 import { trackVideo } from './tracker.js';
 import { drawFrame, drawGhost, barChart, lineChart, COLORS } from './draw.js';
@@ -180,6 +182,7 @@ async function station(key) {
     <p class="kicker">Station ${two(st.number)}</p>
     <h1>${st.name === st.italic ? `<em>${st.name}</em>` : st.name.replace(st.italic, `<em>${st.italic}</em>`)}</h1>
     ${jobTile(key)}
+    ${heightTile()}
     ${filmBtn}
     ${open && !hasPass() ? '<p class="small dim">Your first clip on this station is free.</p>' : ''}
     ${!open ? '<p class="small dim">You have used your free clip on this station. The Race Pass gives you unlimited clips on every station for 12 weeks.</p>' : ''}
@@ -192,6 +195,7 @@ async function station(key) {
     ${body}`;
   app.onchange = (e) => {
     if (e.target.dataset.act === 'pick' && e.target.files[0]) startJob(key, e.target.files[0]);
+    if (e.target.dataset.act === 'height') { setHeightCm(e.target.value); render(); }
   };
   app.onclick = async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
@@ -200,6 +204,14 @@ async function station(key) {
     if (act === 'clear-samples') { await store.clearSamples(key); render(); }
     if (act === 'cancel-job') { if (job) job.signal.cancelled = true; job = null; render(); }
   };
+}
+
+// Height, asked once: it turns the tracking's shin lengths into real centimetres.
+function heightTile() {
+  const h = heightCm();
+  return `<label class="tile panel slim row height">
+    <span class="grow"><b>Your height</b><br><span class="dim small">${h ? 'Used to turn the tracking into centimetres.' : 'Add it so distances are in real centimetres.'}</span></span>
+    <input type="number" inputmode="numeric" min="120" max="230" step="1" placeholder="178" value="${h || ''}" data-act="height" aria-label="Your height in centimetres"><b>cm</b></label>`;
 }
 
 // ---------- Paying ----------
@@ -284,6 +296,10 @@ async function result(id) {
         aria-label="${i.name}${i.detail ? `, ${esc(i.detail)}` : ''}, at ${clock(i.t)}">${i.id + 1}${i.dot ? '<i></i>' : ''}</button>`).join('')}</div>
     <div class="legend">${st.legend.map(([k, label]) => `<span><i class="${k}"></i>${label}</span>`).join('')}
       ${dotLabel ? `<span><i class="dot"></i>${dotLabel}</span>` : ''}</div>
+    ${recordFormat() ? `<div class="tile coral" id="export"><span class="kicker">Post it</span>
+      <p class="strong">Save this clip with your score, every ${st.unit} and the one fix drawn on it.</p>
+      <button class="btn" style="background:#111;color:#fff" data-act="export">Make my graded video</button>
+      <p class="small">Made on this phone at normal speed, so it takes as long as your clip. Keep this screen open.</p></div>` : ''}
     ${flagged.length ? `<div class="tile panel list">${flagged.map((i) => `<button class="line" data-t="${i.t}" data-lead="${i.lead}">
         <b>${i.name}</b><span class="dim mono">${clock(i.t)}</span><span class="grow right">${esc(i.detail)}</span><span>▶</span></button>`).join('')}</div>` : ''}
     <div class="tile panel"><span class="kicker">${chart.title}</span>${barChart(chart)}<p class="small dim">${chart.caption}</p></div>
@@ -302,7 +318,7 @@ async function result(id) {
   const canvas = app.querySelector('canvas');
   const playBtn = app.querySelector('.play');
   const timeEl = app.querySelector('.time');
-  let playing = false, clockT = 0, lastStamp = null, raf = 0;
+  let playing = false, clockT = 0, lastStamp = null, raf = 0, exporting = null, made = null;
   const now = () => (vid ? vid.currentTime : clockT);
   const setPlaying = (on) => {
     playing = on;
@@ -328,7 +344,7 @@ async function result(id) {
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
-  cleanups.push(() => { cancelAnimationFrame(raf); if (vid) vid.pause(); });
+  cleanups.push(() => { cancelAnimationFrame(raf); if (vid) vid.pause(); if (exporting) exporting.cancelled = true; });
 
   const note = app.querySelector('textarea');
   note.oninput = () => store.setNote(id, note.value);
@@ -342,6 +358,31 @@ async function result(id) {
       return;
     }
     const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'export' || act === 'save-export') {
+      const btn = e.target.closest('[data-act]');
+      if (act === 'save-export' && made) { await saveVideo(made); return; }
+      if (exporting) { exporting.cancelled = true; return; }
+      setPlaying(false);
+      exporting = { cancelled: false };
+      const tick = (p) => { btn.textContent = `Making your video… ${Math.round(p * 100)}% (tap to stop)`; };
+      tick(0);
+      try {
+        made = await makeGradedVideo({
+          videoBlob: video, track, signal: exporting, onProgress: tick,
+          card: {
+            station: st.name, score: c.score, verdict: c.verdictLine, fix: c.fix.title, fixGood: c.fix.key === 'none',
+            items, legend: Object.fromEntries(st.legend),
+          },
+        });
+        btn.dataset.act = 'save-export';
+        btn.textContent = 'Save or share the video';
+        btn.insertAdjacentHTML('afterend', '<p class="small" style="margin-top:8px">On an iPhone, pick Save Video to put it in Photos.</p>');
+      } catch (err) {
+        btn.textContent = 'Make my graded video';
+        if (err.message !== 'cancelled') { console.error(err); alert(err.message || "Couldn't make the video."); }
+      } finally { exporting = null; }
+      return;
+    }
     if (act === 'play') {
       if (!playing && now() >= total - 0.1) seek(0);
       setPlaying(!playing);

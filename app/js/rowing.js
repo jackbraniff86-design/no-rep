@@ -7,10 +7,9 @@
 // flywheel, so time lost in the race. It cannot see the monitor, so it can't give a split,
 // but it measures stroke length, which is distance per stroke.
 
-import { Stats, nearSide, sideJoint, angle, fps as trackFps, cutLoop } from './pose.js';
+import { Stats, nearSide, sideJoint, angle, fps as trackFps, cutLoop, shinCm } from './pose.js';
 
 /** First-pass thresholds. They need checking against real clips scored by a coach. */
-const SHIN_CM = 40;   // assumed shin length, only to turn shin lengths into rough centimetres
 
 export const ROWING_RULES = {
   armsBefore: 0.6,     // arms bending before the legs are this far through the push = early arms
@@ -202,7 +201,7 @@ export function analyseRowing(track, rules = ROWING_RULES) {
   out.periodSD = Stats.sd(periods);
   out.ratio = Stats.median(S.map((s) => s.ratio));
   out.drive = Stats.median(S.map((s) => s.drive));
-  if (armsKnown) out.length = Stats.median(S.map((s) => s.length)) * SHIN_CM;
+  if (armsKnown) out.length = Stats.median(S.map((s) => s.length)) * shinCm();
   for (const key of ['arms', 'body', 'knees', 'over', 'layback', 'closed', 'rush']) {
     out.shares[key] = S.filter((s) => s.faults.includes(key)).length / S.length;
   }
@@ -214,8 +213,8 @@ export function analyseRowing(track, rules = ROWING_RULES) {
     out.earlyRatio = Stats.mean(early.map((s) => s.ratio));
     out.lateRatio = Stats.mean(late.map((s) => s.ratio));
     if (armsKnown) {
-      out.earlyLength = Stats.mean(early.map((s) => s.length)) * SHIN_CM;
-      out.lateLength = Stats.mean(late.map((s) => s.length)) * SHIN_CM;
+      out.earlyLength = Stats.mean(early.map((s) => s.length)) * shinCm();
+      out.lateLength = Stats.mean(late.map((s) => s.length)) * shinCm();
     }
   }
   return out;

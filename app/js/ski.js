@@ -7,7 +7,7 @@
 // energy that doesn't reach the handles, so time lost in the race. The faults follow
 // Concept2's list of common SkiErg errors. It cannot see the monitor, so no split.
 
-import { Stats, angle, cutLoop } from './pose.js';
+import { Stats, angle, cutLoop, shinCm } from './pose.js';
 import { prepare, peaks, argMin, argMax, progressWhen, rank, deg } from './signal.js';
 
 /** First-pass thresholds. They need checking against real clips scored by a coach. */
@@ -150,19 +150,19 @@ export function coachSki(a) {
     }),
     butt: () => ({
       title: 'Keep your hips over your feet',
-      why: `On ${count('butt')} of your ${n} strokes your hips pushed about ${Math.round(avg('hipsBack', 'butt') * 40)} cm behind your ankles. Your weight goes backwards instead of down onto the handles, so you spend energy holding your balance rather than pulling.`,
+      why: `On ${count('butt')} of your ${n} strokes your hips pushed about ${Math.round(avg('hipsBack', 'butt') * shinCm())} cm behind your ankles. Your weight goes backwards instead of down onto the handles, so you spend energy holding your balance rather than pulling.`,
       cue: 'Crunch down, not back. Hips stay roughly over your heels.',
       drill: 'Next session: 3 lots of 20 strokes standing a few centimetres closer to the machine, feeling your weight drop through the handles.',
     }),
     high: () => ({
       title: 'Start with your hands lower',
-      why: `On ${count('high')} of your ${n} strokes your hands started about ${Math.round(avg('reach', 'high') * 40)} cm above your nose. Reaching that high adds no useful pull: it costs time and energy and loads your shoulders before the pull begins.`,
+      why: `On ${count('high')} of your ${n} strokes your hands started about ${Math.round(avg('reach', 'high') * shinCm())} cm above your nose. Reaching that high adds no useful pull: it costs time and energy and loads your shoulders before the pull begins.`,
       cue: 'Hands just above eye level, elbows bent.',
       drill: 'Next session: 2 minutes easy, stopping your hands at eye level every stroke.',
     }),
     behind: () => ({
       title: 'Finish at your thighs',
-      why: `On ${count('behind')} of your ${n} strokes your hands swung about ${Math.round(avg('behind', 'behind') * 40)} cm behind your hips. The handles do no work back there, and it is further to come back from.`,
+      why: `On ${count('behind')} of your ${n} strokes your hands swung about ${Math.round(avg('behind', 'behind') * shinCm())} cm behind your hips. The handles do no work back there, and it is further to come back from.`,
       cue: 'Stop your hands beside your thighs, then go straight back up.',
       drill: 'Next session: 2 minutes easy, brushing your thighs with your thumbs at the finish and going no further.',
     }),
